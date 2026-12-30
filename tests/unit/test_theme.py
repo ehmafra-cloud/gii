@@ -15,6 +15,7 @@ SAME_COLOR = {
     "primaryColor": "accent",
     "greenTextColor": "accent",
     "orangeTextColor": "alert",
+    "yellowTextColor": "alert",
     "redTextColor": "error",
     "blueTextColor": "info",
 }

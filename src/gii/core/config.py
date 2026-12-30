@@ -229,6 +229,10 @@ def load_env(root: Path) -> EnvSettings:
             ) from exc
         values = dict(dotenv_values(stream=StringIO(text), interpolate=False))
 
+        paths = re.findall(rf"(?m)^\s*{BACKUP_VARIABLE}\s*=[ \t]*(.*?)\s*$", text)
+        if paths:  # lido à parte: entre aspas, o \t de D:\teste viraria uma tabulação
+            values[BACKUP_VARIABLE] = paths[-1].strip("\"' ")
+
     known = (BACKUP_VARIABLE, *KEY_VARIABLES)
     secrets: set[str] = set()
     for name, value in values.items():

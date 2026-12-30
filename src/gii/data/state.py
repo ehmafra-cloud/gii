@@ -15,7 +15,7 @@ from gii.core.logs import log_event
 from gii.core.paths import inside
 from gii.core.redact import redact
 
-StateFile = Literal["termos", "tentativas", "execucoes"]
+StateFile = Literal["termos", "tentativas", "execucoes", "backups", "expurgos"]
 
 
 @dataclass(frozen=True)
@@ -79,6 +79,12 @@ class State:
         if isinstance(value, dict):
             return {key: self._clean(item) for key, item in value.items()}
         return value
+
+
+def after_purges(records: list[dict], purges: list[dict]) -> list[dict]:
+    """Tira os registros anteriores ao expurgo da fonte: ela volta a pedir aceite e captura."""
+    last = {p["source_id"]: moment(p) for p in purges}
+    return [r for r in records if (cut := last.get(r.get("source_id"))) is None or moment(r) > cut]
 
 
 def _last_byte(file) -> bytes:

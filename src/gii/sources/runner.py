@@ -3,41 +3,29 @@
 import logging
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 import httpx
-from filelock import FileLock, Timeout
 
 from gii.core.clock import Clock, to_local
 from gii.core.config import ActiveSource, Config, EnvSettings
-from gii.core.diagnostics import code_version
 from gii.core.errors import GiiError
 from gii.core.logs import log_event
-from gii.core.paths import inside
 from gii.core.redact import redact
-from gii.data.state import State, moment
+from gii.data.backup import backed_up_today, make_backup, used_bytes
+from gii.data.runs import RunResult, locked_run
+from gii.data.state import State, after_purges, moment
 from gii.data.vault import save_capture
 from gii.sources.base import Connector, FetchTask
 from gii.sources.http import Downloader, InvalidContent, check_content, new_client
 from gii.sources.registry import CONNECTORS, find_source
-from gii.sources.terms import REASONS, SourceStatus, latest_acks, source_status
+from gii.sources.terms import REASONS, SourceStatus, current_acks, source_status
 
 CHECKED = ("new", "unchanged")
 BAD = ("failed", "quota")
 QUOTA_SHARE = 0.9
-
-
-@dataclass(frozen=True)
-class RunResult:
-    status: str  # "ok", "partial", "failed" ou "busy"
-    outcomes: dict[str, int] = field(default_factory=dict)
-    message: str = ""
-
-    @property
-    def exit_code(self) -> int:
-        return {"ok": 0, "busy": 3}.get(self.status, 1)
 
 
 def period(every: str, instant: datetime) -> object:
@@ -89,11 +77,12 @@ class Runner:
         self.state = state
         self.clock = clock
         self._client = client
+        self._used = 0
         self._connectors = CONNECTORS if connectors is None else connectors
 
     def update(self) -> RunResult:
         """Todas as fontes liberadas, só o que está na hora."""
-        acks = latest_acks(self.state.read("termos"))
+        acks = current_acks(self.state)
         released = [
             source
             for source in self.config.sources.fontes
@@ -105,7 +94,7 @@ class Runner:
     def fetch(self, source_id: str) -> RunResult:
         """Uma fonte, sem olhar a periodicidade. Termos, intervalo e cota continuam valendo."""
         source = find_source(self.config.sources, source_id)
-        ack = latest_acks(self.state.read("termos")).get(source.id)
+        ack = current_acks(self.state).get(source.id)
         status = source_status(source, ack, self.env)
         if status not in (SourceStatus.RELEASED, SourceStatus.MANUAL):
             hint = REASONS[status]
@@ -122,28 +111,25 @@ class Runner:
     # ------------------------------------------------------------------ execução
 
     def _execute(self, kind: str, sources: list[ActiveSource], only_due: bool) -> RunResult:
-        version = code_version(self.root)
-        self.state.append("execucoes", {"event": "start", "kind": kind, "code_version": version})
-        result = RunResult("failed", message="erro inesperado")
+        def action() -> RunResult:
+            result = self._capture(sources, only_due)
+            return self._daily_backup(result) if kind == "update" else result
+
+        return locked_run(self.state, kind, action)
+
+    def _daily_backup(self, result: RunResult) -> RunResult:
+        """Uma vez por dia, se houver pasta escolhida. Falha aqui não desfaz a captura."""
+        if not self.env.backup_dir or backed_up_today(self.state):
+            return result
         try:
-            lock_path = inside(self.root, "dados/estado/update.lock")
-            with FileLock(str(lock_path), timeout=0):
-                result = self._capture(sources, only_due)
-        except Timeout:
-            result = RunResult("busy", message="Já existe uma atualização em andamento.")
-            log_event(logging.WARNING, "atualização já em andamento")
-        finally:
-            self.state.append(
-                "execucoes",
-                {
-                    "event": "end",
-                    "kind": kind,
-                    "status": result.status,
-                    "code_version": version,
-                    "summary": {"outcomes": result.outcomes, "message": result.message},
-                },
-            )
-        return result
+            report = make_backup(self.state, self.env.backup_dir)
+            note = f"Backup feito: {report.text()}."
+            status = result.status
+        except Exception as exc:
+            log_event(logging.ERROR, "falha no backup", exc)
+            note = f"O backup FALHOU: {exc}."
+            status = "partial" if result.status == "ok" else result.status
+        return replace(result, status=status, message=f"{result.message} {note}".strip())
 
     def _capture(self, sources: list[ActiveSource], only_due: bool) -> RunResult:
         if not sources:
@@ -151,6 +137,7 @@ class Runner:
             log_event(logging.WARNING, "nenhuma fonte liberada")
             return RunResult("ok", message=message)
         outcomes: Counter = Counter()
+        self._used = used_bytes(self.root)
         client = self._client or new_client()
         try:
             downloader = Downloader(client, self.clock)
@@ -159,13 +146,26 @@ class Runner:
         finally:
             if self._client is None:
                 client.close()
+        if self._disk_is_full():
+            limit = self.config.app.captura.limite_disco_gb
+            message = (
+                f"A captura parou: os dados chegaram ao limite de {limit:g} GB. Nada foi apagado. "
+                "Aumente limite_disco_gb em configs/app.yaml ou libere espaço."
+            )
+            log_event(logging.ERROR, "limite de disco atingido", hint=message)
+            return RunResult("partial" if outcomes else "failed", dict(outcomes), message)
         checked = sum(outcomes.values())
         message = "" if checked else "Tudo já estava em dia: nada foi baixado."
         return RunResult(run_status(outcomes), dict(outcomes), message)
 
+    def _disk_is_full(self) -> bool:
+        return self._used >= self.config.app.captura.limite_disco_gb * 1024**3
+
     def _capture_source(
         self, source: ActiveSource, only_due: bool, downloader: Downloader, outcomes: Counter
     ) -> None:
+        if self._disk_is_full():
+            return  # quem chama avisa
         now = self.clock.now()
         try:
             tasks = self._connectors[source.id](source).plan(now, self.config.app.precos.acompanhar)
@@ -178,8 +178,11 @@ class Runner:
             for a in attempts
             if period("month", moment(a)) == period("month", now)
         )
+        recent = after_purges(attempts, self.state.read("expurgos"))
         for task in tasks:
-            if only_due and not is_due(task, attempts, now):
+            if self._disk_is_full():
+                return
+            if only_due and not is_due(task, recent, now):
                 continue
             if source.cota_mensal and used >= QUOTA_SHARE * source.cota_mensal:
                 error = GiiError(
@@ -241,6 +244,7 @@ class Runner:
             if saved is None:
                 self._record(task.source_id, task.resource, "unchanged", outcomes, **details)
             else:
+                self._used += saved.stat().st_size
                 stamp = saved.name.partition("_")[0]
                 details["capture_id"] = f"{task.source_id}/{task.resource}/{stamp}"
                 self._record(task.source_id, task.resource, "new", outcomes, **details)
