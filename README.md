@@ -2,7 +2,7 @@
 
 Programa local e pessoal que guarda **o que se sabia em cada data**, resume a semana num boletim e mostra os riscos da sua carteira.
 
-> **Estado:** etapa E0 (Fundação). O app abre, se explica e gera diagnóstico, mas **ainda não captura dados**. O andamento está em `PROGRESS.md`.
+> **Estado:** etapa E1. O GII captura e guarda dados do Banco Central, do Tesouro e do NEFIN, depois do seu aceite, mas **ainda não mostra os valores** (E3) **nem faz backup** (E2). O andamento está em `PROGRESS.md`.
 
 ## Preparar o ambiente (Windows)
 
@@ -38,6 +38,16 @@ Rode com `.venv\Scripts\gii <comando>`:
 | `gii version` | Mostra a versão |
 | `gii diagnose` | Grava em `logs/` um diagnóstico sem chaves, para colar quando pedir ajuda |
 | `gii logs --last-error` | Mostra o último erro completo |
+| `gii terms list` | Mostra o estado de cada fonte |
+| `gii terms ack <fonte>` | Registra o seu aceite dos termos |
+| `gii update` | Captura o que está na hora, de todas as fontes liberadas |
+| `gii fetch <fonte>` | Captura uma fonte agora, sem olhar a periodicidade |
+
+## Primeira captura
+
+1. Abra `iniciar_gii.bat` e vá em **Fontes e termos**. Leia os termos de cada fonte e responda às três perguntas.
+2. Em **Saúde dos dados**, clique em **Atualizar agora**. A primeira vez pode levar alguns minutos.
+3. Repita **Atualizar agora** nos outros dias: o que o GII não captura num dia, e a fonte muda depois, se perde.
 
 ## Onde ficam seus dados
 
