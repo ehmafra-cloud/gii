@@ -1,0 +1,134 @@
+"""Tela Saúde dos dados: última verificação, novidades, falhas, atrasos e Atualizar agora."""
+
+import streamlit as st
+
+from gii.core.config import ActiveSource
+from gii.report.health import RUN_STATUS, executions, source_health
+from gii.sources.registry import has_connector
+from gii.sources.terms import REASONS, SourceStatus, latest_acks, source_status
+from gii.ui.components import (
+    Context,
+    empty_state,
+    explain_box,
+    open_context,
+    run_view,
+    status_badge,
+    trace_panel,
+)
+from gii.ui.updater import start_update
+
+OUTCOMES = {
+    "new": "novo",
+    "unchanged": "sem mudança",
+    "not_published": "ainda não publicado",
+    "failed": "falhou",
+    "quota": "parado pela cota",
+}
+
+
+def run_update(context: Context) -> None:
+    before = len(context.state.read("tentativas"))
+    with st.status("Atualizando. A primeira vez pode levar alguns minutos.", expanded=True) as box:
+        line = st.empty()
+        process = start_update(context.root)
+        while process.poll() is None:
+            done = context.state.read("tentativas")[before:]
+            if done:
+                last = done[-1]
+                line.markdown(
+                    f"{len(done)} verificados. Último: `{last['resource']}`, "
+                    f"{OUTCOMES.get(last['outcome'], last['outcome'])}"
+                )
+            context.clock.sleep(1)
+        code = process.returncode
+        label = {
+            0: "Atualização concluída",
+            1: "Atualização com falhas: veja abaixo",
+            3: "Já existe uma atualização em andamento",
+        }.get(code, f"A atualização parou com o código {code}")
+        box.update(label=label, state="complete" if code == 0 else "error")
+    runs = executions(context.state.read("execucoes"), context.clock.now())
+    if runs and runs[0].summary.get("message"):
+        st.info(runs[0].summary["message"], icon=":material/info:")
+
+
+def show_source(context: Context, source: ActiveSource, attempts: list[dict], ack) -> None:
+    status = source_status(source, ack, context.env)
+    health = source_health(attempts, source.id, source.frequencia, context.clock.now())
+    usable = status in (SourceStatus.RELEASED, SourceStatus.MANUAL)
+    with st.container(border=True):
+        name, badge = st.columns([5, 2], vertical_alignment="center")
+        name.markdown(f"**{source.nome}**")
+        with badge:
+            if not usable:
+                status_badge("pendente", str(status))
+            elif health.failures_in_a_row:
+                status_badge("erro", f"Falha: {health.failures_in_a_row} seguida(s)")
+            elif health.late:
+                status_badge("atencao", "Atrasada")
+            elif health.last_check:
+                status_badge("concluido", "Em dia")
+            else:
+                status_badge("pendente", "Ainda não verificada")
+        if not usable:
+            st.caption(REASONS[status])
+        check, news = st.columns(2)
+        check.markdown(f"Última verificação: {context.when(health.last_check)}")
+        news.markdown(f"Última novidade: {context.when(health.last_news)}")
+        if health.last_failure:
+            st.text(f"Última falha: {health.last_failure}")  # texto da fonte: sem formatação
+        if health.last_capture_id and st.toggle("Ver a última captura", key=f"ver_{source.id}"):
+            trace_panel(context, source, health.last_capture_id)
+        else:
+            st.caption(source.atribuicao)
+
+
+def render() -> None:
+    context = open_context()
+    st.title("Saúde dos dados")
+    st.markdown("O que foi verificado, o que mudou e o que falhou em cada fonte.")
+    if st.button("Atualizar agora", icon=":material/refresh:"):
+        run_update(context)
+
+    attempts = context.state.read("tentativas")
+    acks = latest_acks(context.state.read("termos"))
+    st.header("Fontes")
+    for source in context.config.sources.fontes:
+        if has_connector(source):
+            show_source(context, source, attempts, acks.get(source.id))
+
+    st.header("Últimas atualizações")
+    runs = executions(context.state.read("execucoes"), context.clock.now())[:10]
+    if not runs:
+        empty_state(
+            "Nenhuma atualização até agora.",
+            "Aceite os termos de uma fonte e clique em Atualizar agora.",
+        )
+    else:
+        st.dataframe(
+            [
+                {
+                    "Início": context.when(run.started),
+                    "Resultado": RUN_STATUS.get(run.status, run.status),
+                    **{
+                        label.capitalize(): (run.summary.get("outcomes") or {}).get(name, 0)
+                        for name, label in OUTCOMES.items()
+                    },
+                }
+                for run in runs
+            ],
+            hide_index=True,
+        )
+
+    explain_box(
+        "O funcionamento da captura, fonte por fonte.",
+        "Verificação é a última consulta que deu certo; novidade é a última que trouxe conteúdo "
+        "diferente. Há atraso quando a verificação passa de 4 dias (fonte diária), 10 (semanal) "
+        "ou 40 (mensal).",
+        "Os registros de tentativas e de execuções, em dados/estado/.",
+        "Verificação em dia não garante que o número da fonte esteja certo. Os valores só "
+        "aparecem a partir da etapa E3.",
+    )
+
+
+run_view("Saúde dos dados", render)

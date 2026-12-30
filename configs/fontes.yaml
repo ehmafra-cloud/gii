@@ -27,13 +27,13 @@ fontes:
     inicio_carga: 2000-01-01
     # "conferido: false" = nome e unidade ainda não confirmados na página oficial da série (fazer na E1).
     series:
-      - {codigo: 1, nome: "Dólar PTAX, venda", unidade: "R$ por US$", moeda: BRL, frequencia: diaria, conferido: false}
-      - {codigo: 11, nome: "Taxa Selic diária", unidade: "% ao dia", moeda: null, frequencia: diaria, conferido: false}
+      - {codigo: 1, nome: "Dólar PTAX, venda", unidade: "R$ por US$", moeda: BRL, frequencia: diaria, conferido: true}
+      - {codigo: 11, nome: "Taxa Selic diária", unidade: "% ao dia", moeda: null, frequencia: diaria, conferido: true}
       - {codigo: 12, nome: "Taxa CDI diária", unidade: "% ao dia", moeda: null, frequencia: diaria, conferido: false}
       - {codigo: 432, nome: "Meta Selic definida pelo Copom", unidade: "% ao ano", moeda: null, frequencia: diaria, conferido: true}
       - {codigo: 433, nome: "IPCA, variação mensal", unidade: "% ao mês", moeda: null, frequencia: mensal, conferido: false}
       - {codigo: 189, nome: "IGP-M, variação mensal", unidade: "% ao mês", moeda: null, frequencia: mensal, conferido: false}
-      - {codigo: 24363, nome: "IBC-Br, sem ajuste sazonal", unidade: "índice", moeda: null, frequencia: mensal, conferido: false}
+      - {codigo: 24363, nome: "IBC-Br, sem ajuste sazonal", unidade: "índice", moeda: null, frequencia: mensal, conferido: true}
 
   - id: bcb_focus
     nome: Banco Central, expectativas de mercado (Focus)

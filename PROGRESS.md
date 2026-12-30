@@ -7,7 +7,7 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 | Fase | Etapa | Nome | Estado |
 |---|---|---|---|
 | 1 | E0 | Fundação | parcial: verde no Windows; faltam o CI e o fim do aceite |
-| 1 | E1 | Cofre, termos e primeiras capturas | não iniciada |
+| 1 | E1 | Cofre, termos e primeiras capturas | parcial: faltam o CI e a primeira captura real |
 | 1 | E2 | Rotina diária, CVM e backup | não iniciada |
 | 1 | E3 | Banco e Explorador | não iniciada |
 | 1 | E4 | Boletim semanal | não iniciada |
@@ -40,6 +40,20 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Decisões e dúvidas:** ver docs/DECISOES.md
 **Pendências para o usuário:** seguir o roteiro de aceite da E0.
 **Como retomar:** conferir o CI do PR, fazer o merge e pedir a E1.
+
+## E1: Cofre, termos e primeiras capturas (30/12/2026)
+**Status:** parcial. O código está completo; faltam o CI e o aceite do usuário, com as fontes reais.
+**Implementado:** cofre, registros em `dados/estado/`, termos, conectores de `bcb_sgs`, `bcb_focus`, `tesouro_direto` e `nefin_factors` (só captura), rotina com periodicidade por recurso, comandos `terms`, `fetch` e `update`, telas Fontes e termos e Saúde dos dados.
+**Testado com dados sintéticos:** os dez testes obrigatórios da E1, com T3 (cofre), T6, T12 e T16, no Linux com Python 3.12.
+**Testado com amostras escritas à mão:** respostas mínimas simuladas para as quatro fontes.
+**Testado com amostras reais:** NÃO.
+**Testado ao vivo:** NÃO. O ambiente de desenvolvimento não acessa as fontes, e o aceite dos termos cabe ao usuário. Há testes `live` em `tests/live/`.
+**Testado no navegador (Chrome, Linux):** aceite, atualização com andamento, falha de uma fonte e download do bruto, com um servidor local de mentira.
+**Testado no Windows:** NÃO.
+**NÃO testado:** endereços, filtros e tamanhos das fontes reais; a consulta do Focus com `$orderby` de três campos; Windows.
+**Decisões e dúvidas:** ver docs/DECISOES.md
+**Pendências para o usuário:** ler e aceitar os termos, fazer a primeira captura e seguir o roteiro de aceite.
+**Como retomar:** conferir a primeira captura real, corrigir o que ela mostrar, fazer o merge da E0 e depois o da E1.
 
 ## Pendências do usuário
 Ver a seção 14 da especificação.

@@ -12,7 +12,13 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | | E5 | Base de ajuste do preço da brapi | aberta, confirmar por teste |
 | 2026-12-30 | E0 | O repositório fica **público**, embora a seção 13.5 recomende privado | aprovada |
 | 2026-12-30 | E0 | Diagnóstico em `core/diagnostics.py`, arquivo que a seção 4 não lista: a linha de comando e a tela usam o mesmo código | proposta |
-| 2026-12-30 | E0 | `trace_panel` e `time_travel_bar` (7.2) ficam para as etapas que criam os dados que eles mostram, E1 e E3 | proposta |
+| 2026-12-30 | E0 | `trace_panel` e `time_travel_bar` (7.2) ficam para as etapas que criam os dados que eles mostram, E1 e E3 | `trace_panel` feito na E1 |
 | 2026-12-30 | E0 | `.streamlit/config.toml`: cores de alerta, erro e informação; sem o pedido de e-mail da primeira abertura, que travaria o `iniciar_gii.bat`; sem o botão "Deploy", que publica o app na internet | proposta |
 | 2026-12-30 | E0 | A limpeza de 90 dias apaga só os logs do GII. Arquivos `diagnostico_*.md` ficam, e gerar de novo no mesmo dia substitui o do dia | proposta |
 | 2026-12-30 | E0 | Linha com nome não reconhecido no `.env` gera aviso sem mostrar o conteúdo, que pode ser uma chave colada no lugar errado | proposta |
+| 2026-12-30 | E1 | Séries 1, 11 e 24363 do SGS conferidas em dadosabertos.bcb.gov.br. As páginas das séries 12 (CDI), 433 (IPCA) e 189 (IGP-M) não foram localizadas: seguem `conferido: false` | aberta, conferir antes da E3 |
+| 2026-12-30 | E1 | Campos do Focus (`Indicador`, `Data`, `DataReferencia`, `Mediana`, `baseCalculo`) vistos em documentação de terceiros, não numa chamada real | aberta, confirmar com o teste `live` |
+| 2026-12-30 | E1 | "Falhas seguidas" conta execuções com ao menos uma falha na fonte, não tentativas | proposta |
+| 2026-12-30 | E1 | Se a fonte pedir espera maior que 5 minutos (`Retry-After`), o recurso falha e volta na próxima atualização | proposta |
+| 2026-12-30 | E1 | `gii fetch` usa a mesma trava do `gii update`, para dois processos não gravarem o mesmo recurso | proposta |
+| 2026-12-30 | E1 | O aceite no comando pede para digitar SIM, porque a confirmação padrão do Typer só entende inglês | proposta |

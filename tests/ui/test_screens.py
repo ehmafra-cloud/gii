@@ -15,7 +15,7 @@ def open_screen(view: str) -> AppTest:
     return screen.switch_page(f"views/{view}.py").run()
 
 
-@pytest.mark.parametrize("view", ["inicio", "ajuda"])
+@pytest.mark.parametrize("view", ["inicio", "fontes", "saude", "ajuda"])
 def test_screen_opens_with_explanation(root, view):
     screen = open_screen(view)
     assert not screen.exception and not screen.error
@@ -27,7 +27,7 @@ def test_first_steps_are_all_pending(root):
     text = " ".join(item.value for item in screen.markdown)
     for step in ("termos", "backup", "chaves", "primeira atualização", "carteira"):
         assert step in text
-    assert text.count("Pendente, a partir da") == 5
+    assert text.count("Pendente") == 5
 
 
 def test_button_writes_the_diagnostic(root):

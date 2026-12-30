@@ -14,6 +14,9 @@ from gii.core.errors import ConfigError
 from gii.core.logs import log_event, recent_errors
 from gii.core.paths import inside
 from gii.core.redact import redact
+from gii.data.state import State
+from gii.report.health import executions
+from gii.sources.terms import latest_acks, source_status
 
 PACKAGES = ("streamlit", "pandas", "numpy", "duckdb", "pydantic", "plotly", "httpx", "typer")
 
@@ -74,6 +77,7 @@ def build_diagnostic(root: Path, clock: Clock) -> str:
     except ConfigError as exc:
         log_event(logging.ERROR, "configuração com problema", exc)
         lines.append(f"- ERRO: {exc}")
+    config = None
     try:
         config = load_config(root)
         counts = {
@@ -91,19 +95,23 @@ def build_diagnostic(root: Path, clock: Clock) -> str:
         log_event(logging.ERROR, "configuração com problema", exc)
         lines.append(f"- ERRO: {exc}")
 
-    lines += [
-        "",
-        "## Termos de uso",
-        "",
-        "Sem dado: o aceite dos termos nasce na etapa E1.",
-        "",
-        "## Últimas execuções",
-        "",
-        "Sem dado: o registro de execuções nasce na etapa E1.",
-        "",
-        "## Últimos erros",
-        "",
-    ]
+    state = State(root, clock, run_id="diagnostico")
+    lines += ["", "## Termos de uso", ""]
+    if config is None:
+        lines.append("Sem dado: a configuração tem problema.")
+    else:
+        acks = latest_acks(state.read("termos"))
+        for source in config.sources.fontes:
+            lines.append(f"- {source.id}: {source_status(source, acks.get(source.id), env)}")
+    lines += ["", "## Últimas execuções", ""]
+    runs = executions(state.read("execucoes"), clock.now())[:5]
+    if not runs:
+        lines.append("Nenhuma execução registrada.")
+    for run in runs:
+        counts = run.summary.get("outcomes") or {}
+        detail = ", ".join(f"{name} {n}" for name, n in counts.items()) or "nada baixado"
+        lines.append(f"- {run.started.isoformat()} {run.kind}: {run.status} ({detail})")
+    lines += ["", "## Últimos erros", ""]
     history = recent_errors(root, limit=5)
     if not history.errors:
         lines.append("Nenhum erro registrado.")

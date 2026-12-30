@@ -7,6 +7,8 @@ st.set_page_config(page_title="GII", page_icon=":material/insights:", layout="wi
 st.navigation(
     [
         st.Page("views/inicio.py", title="Início", icon=":material/home:", default=True),
+        st.Page("views/fontes.py", title="Fontes e termos", icon=":material/gavel:"),
+        st.Page("views/saude.py", title="Saúde dos dados", icon=":material/monitor_heart:"),
         st.Page("views/ajuda.py", title="Ajuda e auditoria", icon=":material/help:"),
     ]
 ).run()

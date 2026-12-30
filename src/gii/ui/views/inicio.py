@@ -2,22 +2,21 @@
 
 import streamlit as st
 
-from gii.core.config import load_config
-from gii.core.paths import project_root
-from gii.ui.components import explain_box, run_view, status_badge
+from gii.sources.terms import SourceStatus, latest_acks, source_status
+from gii.ui.components import Context, explain_box, open_context, run_view, status_badge
 
 STEPS = (
     (
         "Ler e aceitar os termos das fontes",
         "E1",
-        "Nada é capturado sem o seu aceite. Na etapa E1, a tela **Fontes e termos** vai mostrar "
-        "o endereço de cada página e fazer as perguntas. Só você pode responder.",
+        "Nada é capturado sem o seu aceite. A tela **Fontes e termos** mostra o endereço de cada "
+        "página e faz as perguntas. Só você pode responder.",
     ),
     (
         "Fazer a primeira atualização",
         "E1",
-        "Com ao menos uma fonte liberada, o botão **Atualizar agora** vai baixar os dados. "
-        "O seu histórico começa nesse dia.",
+        "Com ao menos uma fonte liberada, clique em **Atualizar agora**, na tela "
+        "**Saúde dos dados**. O seu histórico começa nesse dia.",
     ),
     (
         "Escolher a pasta de backup",
@@ -40,29 +39,56 @@ STEPS = (
 )
 
 
+PAGES = {1: ("views/fontes.py", "Abrir"), 2: ("views/saude.py", "Abrir")}
+
+
+def finished_steps(context: Context) -> set[int]:
+    """Passos conferidos nos registros. Os das próximas etapas ainda não são conferidos."""
+    acks = latest_acks(context.state.read("termos"))
+    usable = (SourceStatus.RELEASED, SourceStatus.MANUAL)
+    done = set()
+    if any(
+        source_status(source, acks.get(source.id), context.env) in usable
+        for source in context.config.sources.fontes
+    ):
+        done.add(1)
+    if any(a.get("outcome") == "new" for a in context.state.read("tentativas")):
+        done.add(2)
+    return done
+
+
 def render() -> None:
     st.title("GII")
     st.markdown("O que se sabia em cada data, o resumo da semana e os riscos da sua carteira.")
-    load_config(project_root())  # acusa logo um arquivo de configuração com problema
+    done = finished_steps(open_context())
 
     st.header("Primeiros passos")
     st.caption(
-        "O programa está na etapa E0: abre e se explica, mas ainda não captura dados. "
-        "Cada passo diz em que etapa passa a funcionar."
+        "O programa está na etapa E1: captura e guarda os dados, mas ainda não mostra os valores. "
+        "Isso vem na E3."
     )
     for number, (title, stage, guidance) in enumerate(STEPS, start=1):
         with st.container(border=True):
             name, state, action = st.columns([5, 3, 2], vertical_alignment="center")
             name.markdown(f"**{number}. {title}**")
             with state:
-                status_badge("pendente", f"Pendente, a partir da {stage}")
+                if number in done:
+                    status_badge("concluido")
+                elif number in PAGES:
+                    status_badge("pendente")
+                else:
+                    status_badge("pendente", f"Pendente, a partir da {stage}")
+            if number in PAGES:
+                page, label = PAGES[number]
+                action.page_link(page, label=label, icon=":material/arrow_forward:")
             with action.popover("Como fazer", key=f"passo_{number}", width="stretch"):
                 st.markdown(guidance)
 
     explain_box(
         "A lista do que falta para o GII funcionar no seu computador.",
-        "Nesta etapa todos os passos aparecem como pendentes; o programa ainda não os confere.",
-        "Nenhum dado externo. Só os arquivos de configuração do próprio GII.",
+        "O passo 1 fica concluído com uma fonte aceita; o 2, com a primeira captura. "
+        "Os outros ainda não são conferidos.",
+        "Os seus aceites e as tentativas de captura, guardados em dados/estado/.",
         "Um passo que você já tenha feito, como escolher a pasta de backup, continua pendente "
         "até a etapa indicada.",
     )

@@ -4,12 +4,14 @@ import logging
 
 import streamlit as st
 
-from gii.core.clock import Clock
+from gii.core.clock import Clock, to_local
 from gii.core.config import load_env
 from gii.core.diagnostics import code_version, describe_error, versions, write_diagnostic
 from gii.core.logs import log_event, recent_errors
 from gii.core.paths import project_root
 from gii.core.redact import redact
+from gii.data.state import State
+from gii.report.health import RUN_STATUS, executions
 from gii.ui.components import empty_state, explain_box, kpi_card, run_view
 
 GLOSSARY = {
@@ -31,6 +33,7 @@ GLOSSARY = {
 def render() -> None:
     root = project_root()
     secrets = load_env(root).secrets
+    state = State(root, Clock(), run_id="", secrets=secrets)
     st.title("Ajuda e auditoria")
 
     st.header("Diagnóstico")
@@ -58,10 +61,22 @@ def render() -> None:
         )
 
     st.header("Execuções")
-    empty_state(
-        "O GII ainda não registra execuções.",
-        "O registro começa na etapa E1, com a primeira captura.",
-    )
+    runs = executions(state.read("execucoes"), Clock().now())[:10]
+    if not runs:
+        empty_state("Nenhuma execução registrada.", "A primeira atualização aparece aqui.")
+    else:
+        st.dataframe(
+            [
+                {
+                    "Início": f"{to_local(run.started):%d/%m/%Y %H:%M:%S}",
+                    "Comando": run.kind,
+                    "Resultado": RUN_STATUS.get(run.status, run.status),
+                    "Código": run.run_id,
+                }
+                for run in runs
+            ],
+            hide_index=True,
+        )
 
     st.header("Versões")
     kpi_card("Versão do GII", code_version(root), ajuda="Número da versão e código do commit.")
