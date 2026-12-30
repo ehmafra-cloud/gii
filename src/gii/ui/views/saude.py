@@ -10,8 +10,10 @@ from gii.report.health import (
     current_attempts,
     disk_share,
     executions,
+    lost_weeks,
     source_health,
 )
+from gii.report.weeks import week_name
 from gii.sources.registry import has_connector
 from gii.sources.terms import REASONS, SourceStatus, current_acks, source_status
 from gii.ui.components import (
@@ -41,6 +43,7 @@ RUN_KINDS = {
     "restore": "Restauração",
     "purge": "Expurgo",
     "rebuild": "Banco refeito",
+    "bulletin": "Boletim",
 }
 
 
@@ -147,6 +150,12 @@ def render() -> None:
         if has_connector(source):
             show_source(context, source, attempts, acks.get(source.id))
 
+    lost = lost_weeks(context.state.read("tentativas"), context.clock.now())
+    if lost:
+        st.markdown(
+            ":material/warning: **Semanas perdidas**, sem nenhuma verificação: "
+            + ", ".join(week_name(week) for week in lost[-10:])
+        )
     show_space_and_backup(context)
 
     st.header("Últimas execuções")
