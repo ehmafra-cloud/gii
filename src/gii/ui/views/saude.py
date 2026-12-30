@@ -78,7 +78,8 @@ def show_source(context: Context, source: ActiveSource, attempts: list[dict], ac
         name.markdown(f"**{source.nome}**")
         with badge:
             if not usable:
-                status_badge("informacao" if status == SourceStatus.OFF else "pendente", str(status))
+                kind = "informacao" if status == SourceStatus.OFF else "pendente"
+                status_badge(kind, str(status))
             elif health.failures_in_a_row:
                 status_badge("erro", f"Falha: {health.failures_in_a_row} seguida(s)")
             elif health.late:
