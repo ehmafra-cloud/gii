@@ -1,0 +1,86 @@
+"""Viagem no tempo (seção 5.6). Única porta de leitura para cálculo, boletim e telas (regra R1)."""
+
+from datetime import date, datetime
+
+import pandas as pd
+
+from gii.core.clock import to_local
+from gii.data.db import from_db, to_db
+
+_ASOF = """
+SELECT valid_start, valid_end, value, available_at, published_at, capture_id
+FROM observations
+WHERE series_id = $series_id AND available_at <= $known_at
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY valid_start, valid_end ORDER BY available_at DESC) = 1
+ORDER BY valid_start, valid_end;
+"""
+
+_VINTAGES = """
+SELECT value, available_at, published_at, capture_id
+FROM observations
+WHERE series_id = $series_id AND valid_start = $valid_start AND valid_end = $valid_end
+ORDER BY available_at;
+"""
+
+
+def asof_series(con, series_id: str, known_at: datetime) -> pd.DataFrame:
+    """Um valor por período, como o GII conhecia em `known_at`."""
+    return con.execute(_ASOF, {"series_id": series_id, "known_at": to_db(known_at)}).df()
+
+
+def list_vintages(con, series_id: str, valid_start: date, valid_end: date) -> pd.DataFrame:
+    """Todas as versões de um período. Só para mostrar na tela, nunca para cálculo."""
+    values = {"series_id": series_id, "valid_start": valid_start, "valid_end": valid_end}
+    return con.execute(_VINTAGES, values).df()
+
+
+def first_known(con, series_id: str) -> datetime | None:
+    """Quando o GII passou a conhecer a série."""
+    query = "SELECT min(available_at) FROM observations WHERE series_id = $id"
+    instant = con.execute(query, {"id": series_id}).fetchall()[0][0]
+    return from_db(instant) if instant else None
+
+
+def list_revised(con, series_id: str, known_at: datetime) -> pd.DataFrame:
+    """Períodos com mais de uma versão conhecida até `known_at`, do mais recente ao mais antigo."""
+    query = """
+        SELECT valid_start, valid_end, count(*) AS versions,
+               arg_min(value, available_at) AS first_value,
+               arg_max(value, available_at) AS last_value
+        FROM observations
+        WHERE series_id = $id AND available_at <= $known_at
+        GROUP BY valid_start, valid_end HAVING count(*) > 1
+        ORDER BY valid_start DESC
+    """
+    return con.execute(query, {"id": series_id, "known_at": to_db(known_at)}).df()
+
+
+def list_series(con) -> pd.DataFrame:
+    query = "SELECT series_id, source_id, name, unit, frequency FROM series ORDER BY name"
+    return con.execute(query).df()
+
+
+def list_warnings(con, series_id: str, known_at: datetime) -> pd.DataFrame:
+    """Avisos de qualidade de uma série."""
+    query = """
+        SELECT c.captured_at, w.kind, w.detail FROM warnings w JOIN captures c USING (capture_id)
+        WHERE w.series_id = $id AND c.captured_at <= $known_at ORDER BY c.captured_at DESC
+    """
+    return con.execute(query, {"id": series_id, "known_at": to_db(known_at)}).df()
+
+
+def captures_stamp(con) -> str:
+    """Muda sempre que o banco lê algo novo. Serve de chave para o cache das telas."""
+    query = "SELECT count(*), max(captured_at), max(parser_version) FROM captures"
+    return str(con.execute(query).fetchall()[0])
+
+
+def current_row(series: pd.DataFrame, known_at: datetime) -> pd.Series | None:
+    """Valor atual: o do último período que começa até a data de `known_at`.
+
+    A fonte pode trazer datas futuras, como a meta Selic até a próxima reunião do Copom.
+    """
+    today = pd.Timestamp(to_local(known_at).date())
+    started = series[series["valid_start"] <= today]
+    return None if started.empty else started.iloc[-1]

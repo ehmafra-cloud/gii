@@ -108,6 +108,9 @@ def build_diagnostic(root: Path, clock: Clock) -> str:
     lines += ["", "## Espaço e backup", ""]
     lines.append(f"- Espaço usado: {used_bytes(root) / 1024**2:.1f} MB")
     lines.append(f"- Último backup: {last['at'] if last else 'nenhum'}")
+    database = root / "dados" / "gii.duckdb"
+    size = f"{database.stat().st_size / 1024**2:.1f} MB" if database.is_file() else "não existe"
+    lines.append(f"- Banco: {size}")
     lines += ["", "## Últimas execuções", ""]
     runs = executions(state.read("execucoes"), clock.now())[:5]
     if not runs:

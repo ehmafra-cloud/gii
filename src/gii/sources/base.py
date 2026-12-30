@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Protocol
 
+import pandas as pd
+
 from gii.core.errors import GiiError
 
 
@@ -19,15 +21,18 @@ class FetchTask:
     may_be_missing: bool = False  # 404 vira not_published, não falha
 
 
+SERIES_COLUMNS = ["series_id", "name", "unit", "currency", "frequency"]
+OBSERVATION_COLUMNS = ["series_id", "valid_start", "valid_end", "value", "published_at"]
+
+
 @dataclass(frozen=True)
 class ParsedCapture:
-    """Resultado da leitura de uma captura. As tabelas são preenchidas a partir da E3."""
+    """Resultado da leitura de uma captura. Valor ausente na fonte não gera linha."""
 
-    covers: tuple[date, date] | None = None
-    series: list[dict] = field(default_factory=list)
-    observations: list[dict] = field(default_factory=list)
-    prices: list[dict] = field(default_factory=list)
-    actions: list[dict] = field(default_factory=list)
+    scope: str  # início do código das séries que este recurso traz: 'bcb_sgs:433'
+    covers: tuple[date, date] | None  # intervalo de datas que a captura cobre
+    series: pd.DataFrame  # SERIES_COLUMNS
+    observations: pd.DataFrame  # OBSERVATION_COLUMNS
 
 
 class Connector(Protocol):

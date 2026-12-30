@@ -15,7 +15,7 @@ def open_screen(view: str) -> AppTest:
     return screen.switch_page(f"views/{view}.py").run()
 
 
-@pytest.mark.parametrize("view", ["inicio", "fontes", "saude", "ajuda"])
+@pytest.mark.parametrize("view", ["inicio", "fontes", "saude", "explorador", "ajuda"])
 def test_screen_opens_with_explanation(root, view):
     screen = open_screen(view)
     assert not screen.exception and not screen.error

@@ -39,6 +39,7 @@ def plotly_template(theme: ThemeName):
 
     colors = PALETTES[theme]
     axis = {"gridcolor": colors["surface"], "linecolor": colors["text"], "zeroline": False}
+    axis["automargin"] = True  # sem isto, os números do eixo saem cortados
     return go.layout.Template(
         layout={
             "paper_bgcolor": colors["background"],

@@ -1,14 +1,11 @@
-"""Componentes comuns das telas (seção 7.2).
-
-`time_travel_bar` entra na E3, junto com os dados que ela percorre.
-"""
+"""Componentes comuns das telas (seção 7.2)."""
 
 import json
 import logging
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -22,6 +19,7 @@ from gii.core.logs import log_event, start_logging
 from gii.core.paths import project_root
 from gii.core.redact import redact
 from gii.data.backup import used_bytes
+from gii.data.db import BUSY_MESSAGE, DatabaseBusy
 from gii.data.state import State
 from gii.data.vault import find_capture, read_capture
 from gii.report.health import build_alerts
@@ -82,6 +80,24 @@ def explain_box(o_que: str, metodo: str, dados: str, limites: str) -> None:
         )
 
 
+def time_travel_bar(context: Context) -> datetime:
+    """Escolha de "o que o GII sabia em". Hoje vale até agora; outro dia, até o fim dele."""
+    zone = ZoneInfo(context.config.app.interface.fuso)
+    now = context.clock.now()
+    today = to_local(now, zone).date()
+    chosen = st.date_input(
+        "O que o GII sabia em",
+        value=today,
+        min_value=date(2000, 1, 1),
+        max_value=today,
+        format="DD/MM/YYYY",
+        help="O histórico só é conhecido a partir do dia da primeira captura.",
+        key="sabia_em",
+    )
+    end = datetime.combine(chosen + timedelta(days=1), time.min, zone) - timedelta(microseconds=1)
+    return min(end.astimezone(UTC), now)
+
+
 def trace_panel(context: Context, source: ActiveSource, capture_id: str) -> None:
     """De onde veio um dado: fonte, captura, código SHA-256 e o arquivo original."""
     sidecar = find_capture(context.root, capture_id)
@@ -112,7 +128,9 @@ def empty_state(mensagem: str, acao: str) -> None:
 
 def error_box(erro: Exception, secrets: tuple[str, ...] = ()) -> None:
     """Mensagem amigável, detalhes e texto para copiar. Nunca mostra chave."""
-    if isinstance(erro, GiiError):
+    if isinstance(erro, DatabaseBusy):
+        message, hint = BUSY_MESSAGE, "Recarregue a página (F5) daqui a pouco."
+    elif isinstance(erro, GiiError):
         message, hint = str(erro), erro.hint
     else:
         message = "Algo deu errado nesta tela. O erro foi registrado no log."

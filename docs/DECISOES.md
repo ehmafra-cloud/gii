@@ -16,7 +16,7 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-30 | E0 | `.streamlit/config.toml`: cores de alerta, erro e informação; sem o pedido de e-mail da primeira abertura, que travaria o `iniciar_gii.bat`; sem o botão "Deploy", que publica o app na internet | proposta |
 | 2026-12-30 | E0 | A limpeza de 90 dias apaga só os logs do GII. Arquivos `diagnostico_*.md` ficam, e gerar de novo no mesmo dia substitui o do dia | proposta |
 | 2026-12-30 | E0 | Linha com nome não reconhecido no `.env` gera aviso sem mostrar o conteúdo, que pode ser uma chave colada no lugar errado | proposta |
-| 2026-12-30 | E1 | Séries 1, 11 e 24363 do SGS conferidas em dadosabertos.bcb.gov.br. As páginas das séries 12 (CDI), 433 (IPCA) e 189 (IGP-M) não foram localizadas: seguem `conferido: false` | aberta, conferir antes da E3 |
+| 2026-12-30 | E1 | Séries 1, 11 e 24363 do SGS conferidas em dadosabertos.bcb.gov.br. As páginas das séries 12 (CDI), 433 (IPCA) e 189 (IGP-M) não foram localizadas: seguem `conferido: false`. Na E3, várias fontes de terceiros confirmaram nome e unidade, mas não a página oficial; o Explorador avisa | aberta |
 | 2026-12-30 | E1 | Campos do Focus (`Indicador`, `Data`, `DataReferencia`, `Mediana`, `baseCalculo`) confirmados pelo teste `live` do usuário | resolvida |
 | 2026-12-30 | E1 | "Falhas seguidas" conta execuções com ao menos uma falha na fonte, não tentativas | proposta |
 | 2026-12-30 | E1 | Se a fonte pedir espera maior que 5 minutos (`Retry-After`), o recurso falha e volta na próxima atualização | proposta |
@@ -32,3 +32,10 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-30 | E2 | Atualização automática **desligada** por enquanto: o usuário clica em Atualizar agora | aprovada |
 | 2026-12-30 | E2 | Caminhos passam por `real_path()`: no Windows, `resolve()` pode devolver o prefixo `\\?\` durante uma gravação simultânea | resolvida |
 | 2026-12-30 | E2 | CDA: "últimos três meses" são os três já encerrados, porque o mês em curso não existe na fonte | proposta |
+| 2026-12-30 | E2 | Merge na `main` antes do CI, com os testes verdes no Linux e no Windows do usuário | aprovada como exceção |
+| 2026-12-30 | E3 | Colunas do Tesouro conferidas no documento oficial `Taxa.pdf` do Tesouro Transparente | resolvida |
+| 2026-12-30 | E3 | Focus com `IndicadorDetalhe`: a série vira `bcb_focus:<indicador>:<detalhe>:<ano>:mediana` | proposta |
+| 2026-12-30 | E3 | `periodo_ausente` compara com o que o banco já conhece no intervalo pedido e avisa cada ausência uma vez só, resumida por série | proposta |
+| 2026-12-30 | E3 | `salto`: variação maior que 8 desvios-padrão dos 250 valores anteriores da série. Exige 250 valores, e série que ficou constante não gera aviso | proposta |
+| 2026-12-30 | E3 | Banco ilegível ou de outra versão é refeito sozinho, com registro no log, porque é derivado | proposta |
+| 2026-12-30 | E3 | `asof_prices` fica para a E5, junto com os preços. As tabelas já existem | proposta |
