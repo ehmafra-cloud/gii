@@ -2,7 +2,7 @@
 
 Programa local e pessoal que guarda **o que se sabia em cada data**, resume a semana num boletim e mostra os riscos da sua carteira.
 
-> **Estado:** etapa E4. O GII captura, guarda e copia os dados, mostra as séries no **Explorador** e resume cada semana encerrada em **Boletins**. Os preços de ações e ETFs vêm na E5. O andamento está em `PROGRESS.md`.
+> **Estado:** etapa E6. O GII captura, guarda e copia os dados, mostra as séries no **Explorador**, resume cada semana encerrada em **Boletins** e calcula valor, concentração e risco da sua **Carteira**. O andamento está em `PROGRESS.md`.
 
 ## Preparar o ambiente (Windows)
 
@@ -57,6 +57,17 @@ Rode com `.venv\Scripts\gii <comando>`:
 ## Boletim semanal
 
 Sai sozinho na primeira **atualização** feita depois do domingo que encerra a semana, no horário de São Paulo. Semana sem nenhuma atualização vira **semana perdida**, sem boletim. Os arquivos ficam em `resultados/boletins/` e abrem sem internet.
+
+## Carteira e preços
+
+Tudo na tela **Carteira**. Nenhum cadastro é necessário.
+
+1. **Editar ou enviar:** preencha a tabela, ou envie um CSV, e grave. Cada gravação é uma versão nova.
+2. **Arquivos de preço:** abra a página oficial, leia os termos e clique em **Baixar** nos anos que quiser. Deixe os arquivos na pasta Downloads ou em `C:\dados_bolsa`, sem descompactar. Para usar outra pasta, escreva `GII_PRICES_DIR=` no `.env`.
+3. **EUA:** o Stooq encerra a oferta em 01/01/2027. Baixe o arquivo antes disso.
+4. **Preço de hoje:** em **Fontes e termos**, leia e responda os termos de "brapi.dev, último preço da B3".
+
+O GII não acessa os sites da B3, do Stooq nem do Yahoo: os botões abrem no seu navegador. Os preços ficam só na memória e não são gravados.
 
 ## Backup
 

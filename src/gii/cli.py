@@ -26,11 +26,12 @@ from gii.report.bulletin import publish_pending, republish
 from gii.sources.registry import find_source
 from gii.sources.runner import Runner
 from gii.sources.terms import (
-    REASONS,
     acknowledge,
     current_acks,
     latest_acks,
     questions_for,
+    reason,
+    refuse_unavailable,
     source_status,
 )
 
@@ -147,8 +148,7 @@ def terms_ack(fonte: Annotated[str, typer.Argument(help="Nome da fonte, como bcb
     """Registra o SEU aceite dos termos de uma fonte."""
     root = project_root()
     source = find_source(load_config(root).sources, fonte)
-    if source.situacao == "bloqueada":
-        raise GiiError(f"{source.nome}: fonte bloqueada", source.motivo)
+    refuse_unavailable(source)
     typer.echo(f"{source.nome}\nAbra e leia: {source.termos_url}")
     typer.echo(f"O que lemos nos termos: {source.leitura_dos_termos}")
     typer.echo(f"Espaço: {source.tamanho}\n")
@@ -167,7 +167,7 @@ def terms_ack(fonte: Annotated[str, typer.Argument(help="Nome da fonte, como bcb
         raise typer.Exit(1)
     entry = acknowledge(_open_state(), source, answers)
     status = source_status(source, entry, load_env(root))
-    typer.echo(f"Aceite gravado. Estado da fonte: {status}. {REASONS[status]}")
+    typer.echo(f"Aceite gravado. Estado da fonte: {status}. {reason(source, status)}")
 
 
 def _run(kind: Kind, action: Callable[[Runner], RunResult]) -> None:

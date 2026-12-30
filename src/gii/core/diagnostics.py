@@ -83,11 +83,11 @@ def build_diagnostic(root: Path, clock: Clock) -> str:
         config = load_config(root)
         counts = {
             state: sum(source.situacao == state for source in config.sources.fontes)
-            for state in ("ativa", "opcional", "bloqueada")
+            for state in ("ativa", "opcional", "manual", "bloqueada")
         }
         lines.append(
             f"- Catálogo: {counts['ativa']} fontes ativas, {counts['opcional']} opcionais, "
-            f"{counts['bloqueada']} bloqueadas"
+            f"{counts['manual']} manuais, {counts['bloqueada']} bloqueadas"
         )
         app = config.app
         lines.append(f"- Fuso: {app.interface.fuso}")

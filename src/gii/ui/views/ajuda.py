@@ -22,10 +22,13 @@ GLOSSARY = {
     "Boletim": "Resumo da semana encerrada. Depois de publicado, não muda.",
     "Bruto": "O arquivo exatamente como a fonte entregou. Nunca é alterado.",
     "Captura": "Cada vez que o GII baixa e guarda um arquivo de uma fonte.",
+    "Concentração (HHI)": "Soma dos quadrados dos pesos da carteira. Vale 1 com tudo num ativo só.",
+    "Correlação": "De -1 a 1, o quanto dois ativos costumam andar juntos.",
     "Corte": "O último instante considerado num boletim: o fim do domingo, em São Paulo.",
     "Diagnóstico": "Arquivo de texto, sem chaves, para colar quando você pedir ajuda.",
     "Fonte": "Quem publica o dado, como o Banco Central ou a CVM.",
     "Revisão": "Mudança que a fonte faz num número já publicado.",
+    "Volatilidade": "O quanto o preço costuma oscilar, em base anual.",
     "Viagem no tempo": "Consulta que mostra só o que o GII já conhecia numa data escolhida.",
 }
 

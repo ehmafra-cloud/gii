@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from gii.core.config import ActiveSource, BlockedSource, SourceCatalog
+from gii.core.config import ActiveSource, Source, SourceCatalog
 from gii.core.errors import GiiError
 from gii.sources.base import Connector
 from gii.sources.bcb import FocusConnector, SgsConnector
@@ -28,11 +28,11 @@ CONNECTORS: dict[str, Callable[[ActiveSource], Connector]] = {
 }
 
 
-def has_connector(source: ActiveSource | BlockedSource) -> bool:
-    return source.situacao != "bloqueada" and source.id in CONNECTORS
+def has_connector(source: Source) -> bool:
+    return isinstance(source, ActiveSource) and source.id in CONNECTORS
 
 
-def find_source(catalog: SourceCatalog, source_id: str) -> ActiveSource | BlockedSource:
+def find_source(catalog: SourceCatalog, source_id: str) -> Source:
     for source in catalog.fontes:
         if source.id == source_id:
             return source

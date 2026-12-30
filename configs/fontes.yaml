@@ -3,6 +3,8 @@
 # Endereços, tamanhos e termos: páginas consultadas em 30/12/2026, por leitura automática. Confirme antes de aceitar.
 #
 # situacao: ativa | opcional (desligada até você ligar) | bloqueada (sem conector)
+#           manual (você baixa no navegador; o programa só lê o arquivo do seu computador)
+# consulta: guarda (padrão) | na_hora (fica só na memória; nada é gravado)
 # redistribuicao: livre | proibida | nao_informada  -> só "livre" entra em testes com amostra real e no dossiê
 # uso_historico: nenhum | mercado | vintages        -> ver seção 11.1 da especificação
 versao: 1
@@ -166,6 +168,25 @@ fontes:
     redistribuicao: proibida
     uso_historico: nenhum
 
+  - id: brapi_lista
+    nome: brapi.dev, último preço da B3
+    dados: Último preço de ações, fundos imobiliários, ETFs e BDRs
+    situacao: ativa
+    consulta: na_hora
+    captura_na_etapa: E6
+    leitura_na_etapa: null
+    frequencia: diaria
+    acesso: "https://brapi.dev/api/quote/list"
+    limites: "Lista pública, sem cadastro. Até 2.000 ativos por página. Não informa a data do preço"
+    tamanho: "nada: os preços ficam só na memória"
+    intervalo_minimo_s: 1
+    chave: null
+    termos_url: https://brapi.dev/terms-of-use
+    leitura_dos_termos: "Veda revender e redistribuir. A maioria dos serviços pede conta; a documentação dispensa o token nesta lista"
+    atribuicao: "Fonte: brapi.dev"
+    redistribuicao: proibida
+    uso_historico: nenhum
+
   - id: cvm_dfp
     nome: CVM, demonstrações anuais (DFP)
     dados: Balanços anuais das companhias abertas
@@ -323,11 +344,27 @@ fontes:
     termos_url: https://www.anbima.com.br/pt_br/termos-de-uso.htm
     motivo: "Os termos do portal vedam ferramentas automatizadas. Só com autorização escrita ou contrato"
   - id: b3_cotahist
-    nome: B3, cotações históricas e espelhos
-    dados: Preços da B3 sem ajuste
-    situacao: bloqueada
+    nome: B3, cotações históricas
+    dados: Preço diário de todos os ativos da bolsa, por ano, desde 1986
+    situacao: manual
+    mercado: brasil
+    pagina: https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/historico/mercado-a-vista/cotacoes-historicas/
+    arquivo: "https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A{AAAA}.ZIP"
     termos_url: https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/historico/mercado-a-vista/cotacoes-historicas/
-    motivo: "A B3 veda coleta automatizada, inclusive por IA. Só com autorização"
+    leitura_dos_termos: "A página veda coleta automatizada, inclusive por IA, e destina os dados a consulta informativa. Oferece o arquivo para baixar, sem dizer quem pode"
+    ajuste: "Sem ajuste por dividendos, bonificações ou desdobramentos"
+    atribuicao: "Fonte: B3, cotações históricas"
+  - id: stooq_us
+    nome: Stooq, histórico dos EUA
+    dados: Preço diário de ações e ETFs dos EUA
+    situacao: manual
+    mercado: eua
+    pagina: https://stooq.com/db/h/
+    arquivo: null
+    termos_url: https://stooq.com/db/h/
+    leitura_dos_termos: "Encerra a oferta de dados em 01/01/2027. Segundo terceiros, uso só pessoal"
+    ajuste: "Critério de ajuste da fonte não confirmado"
+    atribuicao: "Fonte: Stooq"
   - id: french_us
     nome: Kenneth French, carteiras e fatores dos EUA
     dados: Retornos diários desde 1926
@@ -341,7 +378,6 @@ fora_do_escopo:
   - {id: sec_edgar, motivo: "Nenhuma página ou cálculo usa; os documentos têm data e não se perdem"}
   - {id: eodhd_prices, motivo: "Fonte paga opcional. As páginas do fornecedor divergem sobre guardar os dados após cancelar"}
   - {id: yfinance, motivo: "Termos vedam coleta automatizada; uso manual acontece fora do GII"}
-  - {id: stooq, motivo: "Encerra a oferta de dados em 01/01/2027"}
   - {id: tiingo, motivo: "Plano gratuito veda armazenamento"}
   - {id: alpha_vantage, motivo: "25 requisições por dia e 100 pregões"}
   - {id: finnhub, motivo: "Plano gratuito sem histórico de preços"}

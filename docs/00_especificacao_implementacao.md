@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Versão** | 1.2 (30/12/2026). O que mudou está na seção 17 |
+| **Versão** | 1.3 (30/12/2026). O que mudou está nas seções 17 e 18. **A seção 18 vale sobre o resto do documento** |
 | **Base de conhecimento** | `docs/01_base_conhecimento_V0.3.md` (visão e conceitos). **Onde houver divergência, vale esta especificação** (lista na seção 16) |
 | **Destino** | Repositório `ehmafra-cloud/gii`, uma etapa por vez |
 | **Idioma** | Interface, documentação, mensagens e logs em **português do Brasil**. Nomes no código em inglês |
@@ -621,7 +621,6 @@ Tabela gerada a partir de `configs/fontes.yaml`, que é a referência. Os termos
 |---|---|
 | `fred_alfred` (FRED e ALFRED) | Os termos vedam guardar o conteúdo em banco, arquivo ou cache, mesmo para uso pessoal. Só com autorização escrita. [Termos](https://fred.stlouisfed.org/legal/terms/) |
 | `anbima_ettj` (ANBIMA, curva de juros (ETTJ)) | Os termos do portal vedam ferramentas automatizadas. Só com autorização escrita ou contrato. [Termos](https://www.anbima.com.br/pt_br/termos-de-uso.htm) |
-| `b3_cotahist` (B3, cotações históricas e espelhos) | A B3 veda coleta automatizada, inclusive por IA. Só com autorização. [Termos](https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/historico/mercado-a-vista/cotacoes-historicas/) |
 | `french_us` (Kenneth French, carteiras e fatores dos EUA) | Oferecida a acadêmicos, sem redistribuição e com permissão revogável. Uso pessoal não é mencionado. Só com autorização. [Termos](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) |
 
 **Fora do escopo. Não implementar.**
@@ -632,14 +631,15 @@ Tabela gerada a partir de `configs/fontes.yaml`, que é a referência. Os termos
 | `sec_edgar` | Nenhuma página ou cálculo usa; os documentos têm data e não se perdem |
 | `eodhd_prices` | Fonte paga opcional. As páginas do fornecedor divergem sobre guardar os dados após cancelar |
 | `yfinance` | Termos vedam coleta automatizada; uso manual acontece fora do GII |
-| `stooq` | Encerra a oferta de dados em 01/01/2027 |
 | `tiingo` | Plano gratuito veda armazenamento |
 | `alpha_vantage` | 25 requisições por dia e 100 pregões |
 | `finnhub` | Plano gratuito sem histórico de preços |
 | `fmp` | Plano gratuito sem cobertura do Brasil |
 | `google_finance` | Sem API |
 
-**Lacunas assumidas.** Não existe fonte gratuita e permitida para: histórico longo e proventos da B3, curva oficial de juros da ANBIMA, consenso macro histórico, fluxo por ETF e histórico longo de preços dos EUA. A tela diz "sem fonte"; ninguém inventa substituto.
+**Baixadas por você** (seção 18): `b3_cotahist` e `stooq_us`. O programa não acessa esses sites. **Consultada na hora, sem gravar** (seção 18): `brapi_lista`.
+
+**Lacunas assumidas.** Não existe fonte gratuita, permitida e **automática** para: histórico longo e proventos da B3, curva oficial de juros da ANBIMA, consenso macro histórico, fluxo por ETF e histórico longo de preços dos EUA. A tela diz "sem fonte"; ninguém inventa substituto.
 
 ### 6.4 Como cada fonte da fase 1 vira série
 
@@ -705,7 +705,7 @@ Exportar gráfico em imagem usa o botão do próprio Plotly. Tabelas têm botão
 | 1 | **Saúde dos dados** | E1 | Última verificação e última novidade por fonte, falhas e atrasos; botão **Atualizar agora**. Espaço e backup, a partir da E2 |
 | 1 | **Explorador** | E3 | Série, viagem no tempo, versões de um período |
 | 1 | **Boletins** | E4 | Lista, leitura fiel e comparação entre dois |
-| 1 | **Preços** | E5 | Gráfico por ativo, eventos e base de ajuste |
+| 1 | **Preços** | E5 | Em espera (seção 18). O gráfico por ativo está na tela Carteira |
 | 1 | **Carteira** | E6 | Envio do CSV, valor, exposições, concentração e simulação de aporte |
 | 1 | **Ajuda e auditoria** | E0 | Glossário, versões, execuções, erros recentes, diagnóstico |
 | 2 | **Sinais** | E8 | Estado atual do sinal, **sem desempenho** |
@@ -819,7 +819,7 @@ Cada etapa é uma branch `etapa/E<n>-<nome>` e um PR.
 | E2 | Rotina diária, CVM e backup | Captura automática e cópia de segurança |
 | E3 | Banco e Explorador | Viagem no tempo sobre os dados capturados |
 | E4 | Boletim semanal | Boletim automático, reabrível |
-| E5 | Preços | Preços de ativos do Brasil e dos EUA |
+| E5 | Preços | **Em espera** (seção 18): exigia cadastro e chaves |
 | E6 | Carteira | Valor, exposições e simulação de aporte |
 | E7 | Dossiê e fechamento | Dossiê para IA e versão `v0.1.0` |
 
@@ -1010,6 +1010,8 @@ def week_cutoff(iso_year: int, iso_week: int) -> datetime:
 
 ### E5. Preços
 
+> **Em espera desde a versão 1.3.** Você preferiu não se cadastrar em nenhuma fonte. Os preços vêm como descrito na seção 18, na E6. Esta etapa só volta se você pedir.
+
 **Objetivo.** Preços diários do que você acompanha, com a base de ajuste sempre declarada.
 
 **Arquivos.** `sources/massive.py`, `sources/brapi.py`, `data/calendars.py`, `calc/returns.py`, `ui/views/precos.py`.
@@ -1042,7 +1044,7 @@ def week_cutoff(iso_year: int, iso_week: int) -> datetime:
 
 **Objetivo.** Mostrar quanto você tem, onde está concentrado e o que muda com um aporte.
 
-**Arquivos.** `portfolio/loader.py`, `portfolio/valuation.py`, `portfolio/simulate.py`, `calc/exposure.py`, `ui/views/carteira.py`.
+**Arquivos.** `portfolio/loader.py`, `portfolio/valuation.py`, `portfolio/simulate.py`, `calc/exposure.py`, `calc/risk.py`, `sources/price_files.py`, `sources/quotes.py`, `ui/views/carteira.py`.
 
 **Arquivo de entrada (CSV)**
 
@@ -1060,14 +1062,14 @@ def week_cutoff(iso_year: int, iso_week: int) -> datetime:
 **Comportamento**
 - Aceita separador `,` ou `;`, vírgula ou ponto decimal, e UTF-8 ou Windows-1252. Erro cita linha, coluna e correção sugerida.
 - Cada envio vira uma versão nova em `dados/carteira/`, com a data a partir da qual vale. Nada é sobrescrito. A viagem no tempo usa a versão válida na data.
-- `acao`, `etf`, `fii` e `bdr` em BRL viram `<ticker>.SA`; em USD, `<ticker>.US`, e entram na captura de preços.
-- **Valor da posição**, na primeira opção que servir: `caixa` vale a própria quantidade; `valor_atual` informado, com a data à vista; Tesouro Direto pelo `pu_venda` do título com aquele nome e ano (se houver mais de um vencimento no ano, pede a data completa; Renda+ e Educa+ sempre pedem, porque o ano do nome não é o do vencimento); último preço de mercado conhecido; senão, **"sem preço"**.
-- O plano gratuito da brapi pode não trazer FIIs. Nesse caso, informe `valor_atual`.
+- `acao`, `etf`, `fii` e `bdr` em BRL viram `<ticker>.SA`; em USD, `<ticker>.US`. Os preços vêm como na seção 18.
+- **Valor da posição**, na primeira opção que servir: `caixa` vale a própria quantidade; `valor_atual` informado, com a data à vista; Tesouro Direto pelo `pu_venda` do título com aquele nome e ano (se houver mais de um vencimento no ano, pede a data completa; Renda+ e Educa+ sempre pedem, porque o ano do nome não é o do vencimento); último preço consultado na hora, se a data for hoje; último fechamento dos arquivos baixados, com até 10 dias; senão, **"sem preço"**.
+- Ativo que nenhuma fonte trouxer: a tela oferece um botão que abre a página dele no Yahoo, no seu navegador, e você informa `valor_atual`. O programa não lê o Yahoo.
 - Posição sem preço nunca é avaliada pelo custo. A tela mostra quantas ficaram de fora e que os percentuais valem só para a parte com preço.
 - Câmbio: `bcb_sgs:1`, último valor conhecido, com a data à vista.
 - **Exposições:** por ativo, classe, moeda e setor (`não informado` quando vazio). **Concentração:** soma dos quadrados dos pesos (HHI), número efetivo de ativos (`1 / HHI`) e os cinco maiores. **Correlação:** só entre ativos com 60 pregões em comum; senão, "histórico insuficiente".
 - **Simulação de aporte:** valor em reais e distribuição definida por você, somando 100%. Mostra pesos e concentração antes e depois. Não grava nada e não sugere o que comprar.
-- O boletim ganha a seção **Carteira**, só com percentuais, se `incluir_carteira` for verdadeiro.
+- O boletim ganha a seção **Carteira**, só com percentuais, se `incluir_carteira` for verdadeiro. Entram caixa, valores informados e Tesouro. Preço consultado na hora ou lido de arquivo não entra, porque não é guardado e o boletim não poderia ser refeito igual (T15).
 
 **Testes obrigatórios**
 1. Três posições de 50, 30 e 20: HHI 0,38 e número efetivo 2,63.
@@ -1097,13 +1099,13 @@ def week_cutoff(iso_year: int, iso_week: int) -> datetime:
   2. Indicadores do último corte, com fonte, data e variação.
   3. Carteira em percentuais. Valores em reais só se você marcar a opção.
   4. Lacunas conhecidas e espaço para sua pergunta.
-- **Só entram valores de fonte com `redistribuicao: livre`.** De Massive e brapi entram apenas os percentuais da carteira, porque os termos vedam repassar os dados.
+- **Só entram valores de fonte com `redistribuicao: livre`.** De brapi, B3 e Stooq entram apenas os percentuais da carteira.
 - A tela lembra que o conteúdo sairá do seu computador quando você o colar em outro serviço.
 - Ajuda e auditoria completa, `README.md` revisado, percurso inteiro com dados de exemplo e tag `v0.1.0`.
 
 **Testes obrigatórios**
 1. T12 com o dossiê.
-2. Nenhum preço de Massive ou brapi aparece no dossiê, procurando pelos valores.
+2. Nenhum preço de brapi, B3 ou Stooq aparece no dossiê, procurando pelos valores.
 3. Percurso automático: pasta vazia, aceite, captura simulada, banco, boletim, carteira, dossiê, backup e restauração, sem erro.
 
 **Aceite (você)**
@@ -1561,8 +1563,7 @@ O Claude Code pode rodar em Linux, sem os `.bat` e sem acesso às fontes. Nesse 
 | Antes da E0 | Decidir se o repositório fica privado | É sua conta |
 | Na E1 | Ler e aceitar os termos de Banco Central, Focus, Tesouro e NEFIN | Nada é capturado sem isso |
 | Na E2 | Aceitar os termos da CVM, escolher a pasta de backup e agendar a rotina | Usa cerca de 4 GB por ano no total, mais a cópia |
-| Antes da E5 | Criar as chaves da Massive e da brapi e **perguntar à brapi se pode guardar os dados** | Os termos da brapi não falam de armazenamento |
-| Na E6 | Preparar o CSV da carteira | |
+| Na E6 | Ler os termos e baixar os arquivos da B3 e do Stooq (este **até 31/12/2026**); responder os termos da lista da brapi; preencher a carteira | O programa não baixa arquivos desses sites nem aceita termos por você |
 | Depois da E7 | Ponto de decisão da fase 2 | |
 | Na E9 | Escolher a regra rígida ou moderada e aprovar as premissas de custo | Mudar depois de ver o resultado invalida o teste |
 | Quando quiser | Pedir autorização escrita ao FRED, à ANBIMA, à B3 ou a Kenneth French | Sem ela, seguem bloqueados |
@@ -1707,3 +1708,45 @@ Não constavam das avaliações anteriores:
 | E10 Confirmação prospectiva | E13 |
 | E11 Carteira e acabamento | E6 e E7 |
 | E12 Nowcast | Backlog |
+
+---
+
+## 18. Mudanças da V1.2 para a V1.3: de onde vêm os preços
+
+Pedido seu, em 30/12/2026: nenhum cadastro, preço de hoje consultado na hora e descartado, e histórico em arquivos baixados por você, com link direto no programa. A E5 fica em espera, e a E6 passa a cuidar dos preços.
+
+### 18.1 As três origens
+
+| Fonte | O que traz | Como chega | O que fica guardado |
+|---|---|---|---|
+| `brapi_lista` | Último preço da B3 (ações, FIIs, ETFs, BDRs) | O programa consulta ao abrir a Carteira, no máximo a cada 15 minutos | Nada. Fica na memória e é descartado |
+| `b3_cotahist` | Fechamento diário da B3, um arquivo por ano | **Você** baixa, pelo botão que abre o link no seu navegador | Só o seu arquivo, na sua pasta |
+| `stooq_us` | Fechamento diário de ações e ETFs dos EUA | **Você** baixa na página oficial, aberta pelo botão | Só o seu arquivo, na sua pasta |
+
+### 18.2 Regras
+
+- **O programa nunca faz requisição** à B3, ao Stooq nem ao Yahoo. Ele mostra links, que abrem no navegador. A tela oferece os termos antes dos botões de download.
+- Catálogo: `situacao: manual` para as fontes que você baixa; `consulta: na_hora` para a que não é guardada. Nenhuma das duas entra em `gii update`.
+- `brapi_lista` exige aceite, com uma pergunta só: se os termos permitem consulta automática. Resposta diferente de "sim" desliga a fonte.
+- A consulta pede a **lista inteira** e filtra no seu computador, para a fonte não saber o que você tem. Falha vira aviso na tela e linha no log, sem nova tentativa automática.
+- Preço de `brapi_lista`, B3 ou Stooq **nunca** vai para `dados/`, `logs/`, `resultados/`, banco, boletim ou backup. É a exceção à regra de ler dados só por `data/asof.py`: esses preços não têm data de captura e não servem para teste de sinal.
+- Para uma data passada, usa-se o fechamento do arquivo até aquela data. A consulta na hora só vale para hoje.
+
+### 18.3 Arquivos
+
+- Exceção à R7, só para leitura. Pasta: `GII_PRICES_DIR` no `.env`; se vazia, `arquivos.pasta` de `configs/app.yaml` (`C:/dados_bolsa`). O programa também procura na pasta Downloads, só pelos nomes exatos. Leitura apenas, sem copiar nem alterar.
+- **B3:** `https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A{AAAA}.ZIP`, um botão por ano, para os últimos cinco. Linhas de 245 posições: tipo 1 a 2 (`01`), data 3 a 10, código 13 a 24, mercado 25 a 27 (só `010`, à vista), fechamento 109 a 121 com duas decimais implícitas, fator de cotação 211 a 217. Arquivo sem a linha final `99` é recusado como incompleto. Preço **sem ajuste**.
+- **Stooq:** página `https://stooq.com/db/h/`, linha U.S., coluna Daily, ASCII: arquivo `d_us_txt.zip`. Dentro, um texto por ativo (`spy.us.txt`), com cabeçalho `<TICKER>,<PER>,<DATE>,<TIME>,<OPEN>,<HIGH>,<LOW>,<CLOSE>,<VOL>,<OPENINT>`. Critério de ajuste **não confirmado**, e a tela diz isso. **A oferta termina em 01/01/2027.** Depois disso, o arquivo já baixado serve para o histórico, e o valor atual dos ativos dos EUA precisa ser informado por você.
+
+### 18.4 Risco (`calc/risk.py`)
+
+- Variação em 1 e 12 meses, volatilidade anual (desvio-padrão dos retornos diários do último ano, vezes a raiz de 252, com 60 retornos no mínimo), maior queda e correlação (regra da E6). É variação de preço, **sem dividendos**.
+- Preço do dia até 0,6 ou a partir de 1,6 vez o anterior, ou mais de 30 dias sem dados: possível desdobramento ou lacuna. A tela avisa, e a conta recomeça nesse dia.
+
+### 18.5 Testes acrescentados à E6
+
+1. O preço consultado não aparece em nenhum arquivo da pasta do programa.
+2. A consulta não envia o código de nenhum ativo.
+3. Arquivo da B3: só mercado à vista, com fator de cotação; arquivo cortado vira aviso e não impede os outros.
+4. Arquivo do Stooq: ativo certo e colunas conferidas.
+5. Preço de arquivo posterior à data escolhida não é usado.

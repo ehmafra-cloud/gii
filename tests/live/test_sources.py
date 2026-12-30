@@ -13,6 +13,7 @@ from gii.core.config import load_config, load_env
 from gii.core.paths import project_root
 from gii.data.state import State
 from gii.sources.http import Downloader, check_content, new_client
+from gii.sources.quotes import fetch_quotes
 from gii.sources.registry import CONNECTORS, find_source
 from gii.sources.terms import SourceStatus, latest_acks, source_status
 
@@ -40,3 +41,14 @@ def test_source_answers_in_the_expected_format(source_id):
         assert fields <= set(json.loads(content)["value"][0])
     else:
         print(source_id, content[:300].decode("utf-8", "replace").splitlines()[0])
+
+
+def test_live_price_list():
+    root, clock = project_root(), Clock()
+    source = find_source(load_config(root).sources, "brapi_lista")
+    ack = latest_acks(State(root, clock, "live").read("termos")).get(source.id)
+    if source_status(source, ack, load_env(root)) != SourceStatus.RELEASED:
+        pytest.skip("brapi_lista: responda os termos antes.")
+    with new_client(20, 10) as client:
+        quotes = fetch_quotes(client, clock, source, {"PETR4", "VALE3", "BOVA11"})
+    assert set(quotes.prices) == {"PETR4", "VALE3", "BOVA11"}

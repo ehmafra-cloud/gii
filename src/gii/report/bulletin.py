@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from gii.calc.exposure import effective_number, hhi, values_by, weights
 from gii.core.clock import to_local
 from gii.core.config import ActiveSource, Config
 from gii.core.diagnostics import code_version
@@ -20,7 +21,7 @@ from gii.core.errors import GiiError
 from gii.core.logs import log_event
 from gii.core.paths import inside
 from gii.core.redact import redact
-from gii.core.text import needed_places, number, signed
+from gii.core.text import fixed, needed_places, number, signed
 from gii.data.asof import (
     asof_series,
     current_row,
@@ -31,6 +32,8 @@ from gii.data.asof import (
 )
 from gii.data.db import database_path, open_db
 from gii.data.state import State, moment
+from gii.portfolio.loader import read_version, version_on
+from gii.portfolio.valuation import value_portfolio
 from gii.report.health import check_moments, lost_weeks, source_health
 from gii.report.svg import line_chart
 from gii.report.weeks import Week, closed_weeks, parse_week, previous_week, week_cutoff, week_name
@@ -76,6 +79,7 @@ class Content:
     lost: list[str]
     attributions: list[str]
     captures: list[str] = field(default_factory=list)
+    portfolio: dict | None = None  # só percentuais, nunca valores
 
 
 # ------------------------------------------------------------------------ cálculo
@@ -246,11 +250,7 @@ def _charts(reader: _Reader) -> list[dict]:
 
 def _revisions(reader: _Reader) -> tuple[list[dict], int]:
     data = revised_between(reader.con, reader.before, reader.now)
-    free = {
-        s.id
-        for s in reader.config.sources.fontes
-        if s.situacao != "bloqueada" and s.redistribuicao == "livre"
-    }
+    free = {s.id for s in reader.config.sources.ativas if s.redistribuicao == "livre"}
     data = data[data["source_id"].isin(free)]
     rows = [
         {
@@ -292,8 +292,43 @@ def _health(
     return rows
 
 
+def _portfolio(con, root: Path, cutoff: datetime) -> dict | None:
+    """Percentuais da carteira enviada até o corte.
+
+    Só entra o que o GII sabe repetir depois: caixa, valor informado, Tesouro e dólar. Preço
+    consultado na hora ou lido de arquivo do usuário não é guardado e fica de fora.
+    """
+    version = version_on(root, to_local(cutoff).date(), saved_until=cutoff)
+    if version is None:
+        return None
+    valuation = value_portfolio(con, read_version(version), cutoff)
+    shares = weights(values_by(valuation, "ativo"))
+    sources = {i.source_id for i in valuation.priced if i.source_id}
+    if any(i.position.currency == "USD" for i in valuation.priced):
+        sources.add("bcb_sgs")
+    return {
+        "since": f"{version.valid_from:%d/%m/%Y}",
+        "total": len(valuation.items),
+        "priced": len(valuation.priced),
+        "groups": [
+            {
+                "title": title,
+                "rows": [
+                    {"name": name, "share": f"{fixed(share * 100, 1)}%"}
+                    for name, share in weights(values_by(valuation, group)).items()
+                ],
+            }
+            for group, title in (("classe", "Classe"), ("moeda", "Moeda"))
+        ],
+        "hhi": fixed(hhi(shares), 2) if shares else NO_DATA,
+        "number": fixed(effective_number(shares), 2) if shares else NO_DATA,
+        "sources": sorted(sources),
+        "captures": sorted({c for i in valuation.priced for c in i.capture_ids}),
+    }
+
+
 def build_content(
-    con, config: Config, attempts: list[dict], terms: list[dict], week: Week
+    con, config: Config, attempts: list[dict], terms: list[dict], week: Week, root: Path
 ) -> Content:
     """Monta o boletim só com o que era conhecido no corte (R1 e T15)."""
     reader = _Reader(con, config, week)
@@ -313,17 +348,16 @@ def build_content(
         *_bonds(reader),
     ]
     revisions, more = _revisions(reader)
-    sources = [
-        s
-        for s in config.sources.fontes
-        if s.situacao != "bloqueada" and s.id in accepted and has_connector(s)
-    ]
+    sources = [s for s in config.sources.ativas if s.id in accepted and has_connector(s)]
+    portfolio = _portfolio(con, root, cutoff) if config.app.boletim.incluir_carteira else None
     used = {i.source_id for i in indicators} | {r["source_id"] for r in revisions}
+    used |= set(portfolio["sources"]) if portfolio else set()
     for source_id in sorted(used):  # dado restrito nunca entra como valor
         if find_source(config.sources, source_id).redistribuicao == "proibida":
             raise GiiError(f"o boletim não pode mostrar valores de {source_id}")
     monday = date.fromisocalendar(*week, 1)
     captures = {c for i in indicators for c in i.captures} | {r["capture_id"] for r in revisions}
+    captures |= set(portfolio["captures"]) if portfolio else set()
     return Content(
         week=week_name(week),
         first_day=f"{monday:%d/%m/%Y}",
@@ -338,6 +372,7 @@ def build_content(
         lost=[week_name(w) for w in lost_weeks(attempts, cutoff)],
         attributions=[find_source(config.sources, s).atribuicao for s in sorted(used)],
         captures=sorted(captures),
+        portfolio=portfolio,
     )
 
 
@@ -368,7 +403,9 @@ def render(content: Content) -> dict[str, str]:
 def publish(state: State, config: Config, week: Week, folder_name: str) -> Path:
     """Grava os três arquivos de uma vez: a pasta só ganha o nome final quando está completa."""
     with open_db(database_path(state.root)) as con:
-        content = build_content(con, config, state.read("tentativas"), state.read("termos"), week)
+        content = build_content(
+            con, config, state.read("tentativas"), state.read("termos"), week, state.root
+        )
     target = inside(state.root, f"{FOLDER}/{folder_name}")
     if target.exists():
         raise GiiError(f"o boletim {folder_name} já existe e não pode ser trocado")

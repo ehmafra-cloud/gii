@@ -64,7 +64,7 @@ def readable_connectors(
 ) -> list[Connector]:
     """Fontes com leitura implementada."""
     known = CONNECTORS if connectors is None else connectors
-    built = [known[s.id](s) for s in catalog.fontes if s.situacao != "bloqueada" and s.id in known]
+    built = [known[s.id](s) for s in catalog.ativas if s.id in known]
     return [c for c in built if c.parser_version > 0]
 
 

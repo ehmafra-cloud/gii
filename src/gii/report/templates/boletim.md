@@ -12,6 +12,24 @@ Semana de {{ b.first_day }} a {{ b.last_day }}. Mostra só o que o GII sabia at�
 
 A variação compara com o que o GII sabia no corte da semana anterior.
 
+{% if b.portfolio %}
+## Carteira
+
+Carteira válida desde {{ b.portfolio.since }}. Entram {{ b.portfolio.priced }} de {{ b.portfolio.total }} posições: caixa, valores informados por você e Tesouro Direto. Ações, ETFs, FIIs e BDRs só entram com valor informado, porque o GII não guarda preço de mercado. Os percentuais valem só para essas posições.
+
+{% if b.portfolio.priced %}
+{% for g in b.portfolio.groups %}
+| {{ g.title }} | Peso |
+|---|---|
+{% for r in g.rows %}
+| {{ r.name|celula }} | {{ r.share }} |
+{% endfor %}
+
+{% endfor %}
+Concentração (HHI): {{ b.portfolio.hhi }}. Número efetivo de ativos: {{ b.portfolio.number }}.
+
+{% endif %}
+{% endif %}
 ## Números revisados na semana
 
 {% if not b.has_previous %}

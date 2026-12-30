@@ -26,9 +26,12 @@ def open_state(root: Path, clock: FixedClock, run_id: str = "teste") -> State:
 
 def accept(root: Path, clock: FixedClock, *source_ids: str, **changes: str) -> None:
     """Aceite de mentira, só na pasta de exemplo dos testes."""
-    for source in load_config(root).sources.fontes:
+    for source in load_config(root).sources.ativas:
         if source.id in source_ids:
-            acknowledge(open_state(root, clock), source, YES | changes)
+            answers = YES | changes
+            if source.consulta == "na_hora":
+                answers = {"automation": answers["automation"]}
+            acknowledge(open_state(root, clock), source, answers)
 
 
 def fake_connector(*tasks: tuple[str, str], **options):

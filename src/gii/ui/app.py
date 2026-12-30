@@ -11,6 +11,7 @@ st.navigation(
         st.Page("views/saude.py", title="Saúde dos dados", icon=":material/monitor_heart:"),
         st.Page("views/explorador.py", title="Explorador", icon=":material/query_stats:"),
         st.Page("views/boletins.py", title="Boletins", icon=":material/newspaper:"),
+        st.Page("views/carteira.py", title="Carteira", icon=":material/account_balance_wallet:"),
         st.Page("views/ajuda.py", title="Ajuda e auditoria", icon=":material/help:"),
     ]
 ).run()

@@ -61,7 +61,15 @@ def check_content(ext: str, content: bytes) -> None:
 class Downloader:
     """Uma instância por execução: lembra a hora do último pedido de cada fonte."""
 
-    def __init__(self, client: httpx.Client, clock: Clock) -> None:
+    def __init__(
+        self,
+        client: httpx.Client,
+        clock: Clock,
+        attempts: int = ATTEMPTS,
+        longest_wait_s: float = LONGEST_WAIT_S,
+    ) -> None:
+        self._attempts = attempts
+        self._longest_wait_s = longest_wait_s
         self._client = client
         self._clock = clock
         self._last_request: dict[str, float] = {}
@@ -80,7 +88,7 @@ class Downloader:
         response, error = None, None
         try:
             response = Retrying(
-                stop=stop_after_attempt(ATTEMPTS),
+                stop=stop_after_attempt(self._attempts),
                 retry=self._should_retry,
                 wait=self._wait,
                 sleep=self._clock.sleep,
@@ -102,7 +110,7 @@ class Downloader:
         if call.outcome.failed:
             return isinstance(call.outcome.exception(), httpx.TransportError)
         status = call.outcome.result().status_code
-        return (status == 429 or status >= 500) and self._wait(call) <= LONGEST_WAIT_S
+        return (status == 429 or status >= 500) and self._wait(call) <= self._longest_wait_s
 
     def _wait(self, call: RetryCallState) -> float:
         growing = 2.0**call.attempt_number
@@ -132,5 +140,5 @@ class Downloader:
         )
 
 
-def new_client() -> httpx.Client:
-    return httpx.Client(timeout=httpx.Timeout(120, connect=30), follow_redirects=True)
+def new_client(timeout_s: float = 120, connect_s: float = 30) -> httpx.Client:
+    return httpx.Client(timeout=httpx.Timeout(timeout_s, connect=connect_s), follow_redirects=True)

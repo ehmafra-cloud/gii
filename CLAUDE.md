@@ -4,8 +4,8 @@ Você implementa o GII. O usuário, Eduardo, fala **português do Brasil** e usa
 
 ## Antes de agir
 1. Leia `PROGRESS.md`.
-2. Leia, em `docs/00_especificacao_implementacao.md` (versão 1.2), as seções 0.2, 2, 4, 8, 9 e as indicadas para a etapa na tabela da seção 0.2.
-3. Consulte `docs/01_base_conhecimento_V0.3.md` só para conceito. Onde divergir, **vale a especificação** (seção 16).
+2. Leia, em `docs/00_especificacao_implementacao.md` (versão 1.3), as seções 0.2, 2, 4, 8, 9 e as indicadas para a etapa na tabela da seção 0.2.
+3. Consulte `docs/01_base_conhecimento_V0.3.md` só para conceito. Onde divergir, **vale a especificação** (seção 16). A seção 18 da especificação (preços) vale sobre o resto dela.
 
 ## Como trabalhar
 - **Uma etapa por vez**, na ordem, na branch `etapa/E<n>-<nome>`, com um PR. Nunca envie direto para a `main`.
@@ -25,7 +25,8 @@ Você implementa o GII. O usuário, Eduardo, fala **português do Brasil** e usa
 - O programa não escreve em `configs/`, `docs/` nem `src/`.
 - Nunca invente dado, nem apresente como real uma amostra escrita à mão.
 - Amostra real só de fonte com `redistribuicao: livre`.
-- Sem conector para fonte bloqueada ou fora do escopo (seção 6.3).
+- Sem conector para fonte bloqueada ou fora do escopo (seção 6.3). O programa nunca acessa B3, Stooq ou Yahoo: só mostra links (seção 18).
+- Preço consultado na hora ou lido de arquivo do usuário nunca é gravado (seção 18).
 
 ## Comandos
 | Tarefa | Windows | Linux |
