@@ -21,8 +21,10 @@ from gii.core.errors import ConfigError, GiiError
 from gii.core.logs import log_event, start_logging
 from gii.core.paths import project_root
 from gii.core.redact import redact
+from gii.data.backup import used_bytes
 from gii.data.state import State
 from gii.data.vault import find_capture, read_capture
+from gii.report.health import build_alerts
 
 Status = Literal["pendente", "concluido", "atencao", "erro", "informacao"]
 
@@ -124,6 +126,27 @@ def error_box(erro: Exception, secrets: tuple[str, ...] = ()) -> None:
         st.code(details, language="text", wrap_lines=True)
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def disk_usage(root: str) -> int:
+    """Espaço usado pelo GII, recontado no máximo a cada minuto."""
+    return used_bytes(Path(root))
+
+
+def alert_banner() -> None:
+    """Faixa de avisos no topo de todas as telas."""
+    try:
+        context = open_context()
+    except ConfigError as exc:
+        st.warning(f"Avisos indisponíveis. {exc}", icon=":material/warning:")
+        return
+    now = context.clock.now()
+    used = disk_usage(str(context.root))
+    alerts = build_alerts(context.config, context.env, context.state, used, now)
+    if alerts:
+        lines = "\n".join(f"- {text}" for text in alerts)
+        st.warning(f"**Precisa da sua atenção**\n{lines}", icon=":material/warning:")
+
+
 def run_view(nome: str, desenhar: Callable[[], None]) -> None:
     """Desenha uma tela. Qualquer erro vai para o log e aparece com explicação (regra R4)."""
     secrets: tuple[str, ...] = ()
@@ -132,6 +155,7 @@ def run_view(nome: str, desenhar: Callable[[], None]) -> None:
         start_logging(root, "interface", Clock())
         secrets = load_env(root).secrets
         start_logging(root, "interface", Clock(), secrets)
+        alert_banner()
         desenhar()
     except Exception as exc:
         # Erro de configuração se repete a cada clique: uma linha por mensagem em cada sessão.

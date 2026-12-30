@@ -14,9 +14,10 @@ from gii.core.errors import ConfigError
 from gii.core.logs import log_event, recent_errors
 from gii.core.paths import inside
 from gii.core.redact import redact
+from gii.data.backup import last_backup, used_bytes
 from gii.data.state import State
 from gii.report.health import executions
-from gii.sources.terms import latest_acks, source_status
+from gii.sources.terms import current_acks, source_status
 
 PACKAGES = ("streamlit", "pandas", "numpy", "duckdb", "pydantic", "plotly", "httpx", "typer")
 
@@ -100,9 +101,13 @@ def build_diagnostic(root: Path, clock: Clock) -> str:
     if config is None:
         lines.append("Sem dado: a configuração tem problema.")
     else:
-        acks = latest_acks(state.read("termos"))
+        acks = current_acks(state)
         for source in config.sources.fontes:
             lines.append(f"- {source.id}: {source_status(source, acks.get(source.id), env)}")
+    last = last_backup(state.read("backups"))
+    lines += ["", "## Espaço e backup", ""]
+    lines.append(f"- Espaço usado: {used_bytes(root) / 1024**2:.1f} MB")
+    lines.append(f"- Último backup: {last['at'] if last else 'nenhum'}")
     lines += ["", "## Últimas execuções", ""]
     runs = executions(state.read("execucoes"), clock.now())[:5]
     if not runs:

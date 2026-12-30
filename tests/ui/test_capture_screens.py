@@ -53,3 +53,26 @@ def test_health_shows_capture_origin_and_failure(root):
     assert "SHA-256" in values(screen.markdown)
     assert "Banco Central do Brasil, SGS" in values(screen.caption)
     assert not open_screen("ajuda").exception
+
+
+def test_alerts_appear_on_every_screen_and_backup_runs_from_the_button(root, tmp_path_factory):
+    for view in ("inicio", "fontes", "saude", "ajuda"):
+        assert "Backup não configurado" in values(open_screen(view).warning)
+    folder = tmp_path_factory.mktemp("externo") / "copia"
+    (root / ".env").write_text(f"GII_BACKUP_DIR={folder}\n", "utf-8")
+    screen = open_screen("saude")
+    assert "Nenhum backup foi feito" in values(screen.warning)
+    screen.button[1].click().run(timeout=60)
+    assert not screen.exception
+    assert "Backup concluído" in values(screen.success)
+    assert (folder / "dados/estado/execucoes.jsonl").is_file()
+    assert not open_screen("inicio").warning
+
+
+def test_disk_limit_is_explained_on_screen(root):
+    path = root / "configs/app.yaml"
+    text = path.read_text("utf-8").replace("limite_disco_gb: 20", "limite_disco_gb: 0.000001")
+    path.write_text(text, "utf-8")
+    (root / "resultados").mkdir()
+    (root / "resultados/x").write_bytes(b"0" * 2000)
+    assert "a captura está parada" in values(open_screen("saude").warning)

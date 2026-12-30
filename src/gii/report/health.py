@@ -3,7 +3,11 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from gii.data.state import moment
+from gii.core.config import Config, EnvSettings
+from gii.data.backup import last_backup
+from gii.data.state import State, after_purges, moment
+from gii.sources.registry import has_connector
+from gii.sources.terms import SourceStatus, current_acks, source_status
 
 LATE_AFTER_DAYS = {"diaria": 4, "semanal": 10, "mensal": 40}
 RUN_STATUS = {
@@ -13,6 +17,7 @@ RUN_STATUS = {
     "busy": "Não iniciada: já havia outra",
     "interrompida": "Interrompida ou em andamento",
 }
+FAILURES_TO_WARN = 3
 CHECKED = ("new", "unchanged")
 
 
@@ -56,6 +61,53 @@ def source_health(
         last_failure=messages[-1] if messages else None,
         late=last_check is not None and known_at - last_check > limit,
     )
+
+
+def current_attempts(state: State) -> list[dict]:
+    """Tentativas em vigor: as anteriores a um expurgo da fonte não contam."""
+    return after_purges(state.read("tentativas"), state.read("expurgos"))
+
+
+def disk_share(config: Config, used: int) -> float:
+    """Parte do limite de disco já usada: 1.0 é o limite."""
+    return used / (config.app.captura.limite_disco_gb * 1024**3)
+
+
+def build_alerts(
+    config: Config, env: EnvSettings, state: State, used: int, known_at: datetime
+) -> list[str]:
+    """Avisos que aparecem no topo de todas as telas."""
+    alerts = []
+    acks, attempts = current_acks(state), current_attempts(state)
+    for source in config.sources.fontes:
+        usable = source_status(source, acks.get(source.id), env) in (
+            SourceStatus.RELEASED,
+            SourceStatus.MANUAL,
+        )
+        if not (usable and has_connector(source)):
+            continue
+        health = source_health(attempts, source.id, source.frequencia, known_at)
+        if health.late:
+            alerts.append(f"{source.nome}: atrasada, sem verificação há dias.")
+        if health.failures_in_a_row >= FAILURES_TO_WARN:
+            alerts.append(f"{source.nome}: {health.failures_in_a_row} falhas seguidas.")
+
+    if not env.backup_dir:
+        alerts.append("Backup não configurado: seus dados só existem neste computador.")
+    else:
+        last = last_backup(state.read("backups"))
+        limit = config.app.backup.avisar_apos_dias
+        if last is None:
+            alerts.append("Nenhum backup foi feito até agora.")
+        elif known_at - moment(last) > timedelta(days=limit):
+            alerts.append(f"O último backup tem mais de {limit} dias.")
+
+    share = disk_share(config, used)
+    if share >= 1:
+        alerts.append("Limite de disco atingido: a captura está parada. Nada foi apagado.")
+    elif share * 100 >= config.app.captura.avisar_em_pct:
+        alerts.append(f"Os dados já usam {share:.0%} do limite de disco.")
+    return alerts
 
 
 @dataclass(frozen=True)

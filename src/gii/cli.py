@@ -3,6 +3,7 @@
 import logging
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -14,12 +15,21 @@ from gii.core.config import load_config, load_env
 from gii.core.diagnostics import code_version, describe_error, write_diagnostic
 from gii.core.errors import GiiError
 from gii.core.logs import Kind, log_event, recent_errors, start_logging, stop_logging
-from gii.core.paths import project_root
+from gii.core.paths import project_root, real_path
 from gii.core.redact import redact
+from gii.data.backup import make_backup, purge_source, restore_backup
+from gii.data.runs import RunResult, locked_run
 from gii.data.state import State
 from gii.sources.registry import find_source
-from gii.sources.runner import Runner, RunResult
-from gii.sources.terms import REASONS, acknowledge, latest_acks, questions_for, source_status
+from gii.sources.runner import Runner
+from gii.sources.terms import (
+    REASONS,
+    acknowledge,
+    current_acks,
+    latest_acks,
+    questions_for,
+    source_status,
+)
 
 
 class _Commands(TyperGroup):
@@ -123,7 +133,7 @@ def terms_list() -> None:
     """Mostra o estado de cada fonte."""
     root = project_root()
     env = load_env(root)
-    acks = latest_acks(_open_state().read("termos"))
+    acks = current_acks(_open_state())
     for source in load_config(root).sources.fontes:
         typer.echo(f"{source.id:20} {source_status(source, acks.get(source.id), env)}")
 
@@ -180,6 +190,62 @@ def update() -> None:
 def fetch(fonte: Annotated[str, typer.Argument(help="Nome da fonte, como bcb_sgs.")]) -> None:
     """Captura uma fonte agora, sem olhar a periodicidade."""
     _run("comando", lambda runner: runner.fetch(fonte))
+
+
+def _finish(result: RunResult, done: str) -> None:
+    if result.status == "busy":
+        typer.echo(result.message)
+    else:
+        typer.echo(f"{done} {result.message}".strip())
+    raise typer.Exit(result.exit_code)
+
+
+@app.command()
+def backup() -> None:
+    """Copia capturas, registros, carteira e resultados para GII_BACKUP_DIR."""
+    state = _open_state()
+    folder = load_env(state.root).backup_dir
+    result = locked_run(
+        state, "backup", lambda: RunResult("ok", message=make_backup(state, folder).text())
+    )
+    _finish(result, "Backup concluído:")
+
+
+@app.command()
+def restore(pasta: Annotated[Path, typer.Argument(help="Pasta do backup.")]) -> None:
+    """Traz um backup de volta para uma instalação ainda sem capturas."""
+    state = _open_state()
+    result = locked_run(
+        state,
+        "restore",
+        lambda: RunResult("ok", message=restore_backup(state, real_path(pasta)).text()),
+    )
+    _finish(result, "Restauração concluída:")
+
+
+@app.command()
+def purge(fonte: Annotated[str, typer.Argument(help="Nome da fonte, como bcb_sgs.")]) -> None:
+    """Apaga os dados de uma fonte, aqui e no backup, quando a licença termina."""
+    state = _open_state()
+    source = find_source(load_config(state.root).sources, fonte)
+    ack = latest_acks(state.read("termos")).get(source.id, {})
+    if ack.get("storage") != "license_bound":
+        raise GiiError(
+            f"{source.nome}: o expurgo só vale para fonte aceita com prazo de licença",
+            "Se a licença mudou, responda de novo aos termos e escolha "
+            "'Só enquanto a licença durar'.",
+        )
+    typer.echo(f"Isto apaga TODAS as capturas de {source.nome}, aqui e no backup, para sempre.")
+    typed = typer.prompt(f"Para confirmar, digite {source.id}")
+    reason = typer.prompt("Motivo") if typed == source.id else ""
+    folder = load_env(state.root).backup_dir
+
+    def action() -> RunResult:
+        count = purge_source(state, source.id, typed, reason, folder)
+        note = "" if folder else " Não há backup configurado: confira se existe outra cópia."
+        return RunResult("ok", message=f"{count} captura(s) apagada(s).{note}")
+
+    _finish(locked_run(state, "purge", action), "Expurgo concluído:")
 
 
 if __name__ == "__main__":

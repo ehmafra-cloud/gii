@@ -7,7 +7,7 @@ from enum import StrEnum
 
 from gii.core.config import ActiveSource, BlockedSource, EnvSettings
 from gii.core.errors import GiiError
-from gii.data.state import State
+from gii.data.state import State, after_purges
 
 QUESTIONS: dict[str, tuple[str, dict[str, str]]] = {
     "automation": (
@@ -77,6 +77,11 @@ def acknowledge(
 
 def latest_acks(records: list[dict]) -> dict[str, dict]:
     return {record["source_id"]: record for record in records if "source_id" in record}
+
+
+def current_acks(state: State) -> dict[str, dict]:
+    """Aceites em vigor. Um expurgo encerra o aceite anterior a ele."""
+    return latest_acks(after_purges(state.read("termos"), state.read("expurgos")))
 
 
 def source_status(
