@@ -3,11 +3,20 @@
 import streamlit as st
 
 from gii.core.config import ActiveSource
-from gii.report.health import RUN_STATUS, executions, source_health
+from gii.data.backup import last_backup
+from gii.data.state import moment
+from gii.report.health import (
+    RUN_STATUS,
+    current_attempts,
+    disk_share,
+    executions,
+    source_health,
+)
 from gii.sources.registry import has_connector
-from gii.sources.terms import REASONS, SourceStatus, latest_acks, source_status
+from gii.sources.terms import REASONS, SourceStatus, current_acks, source_status
 from gii.ui.components import (
     Context,
+    disk_usage,
     empty_state,
     explain_box,
     open_context,
@@ -15,7 +24,7 @@ from gii.ui.components import (
     status_badge,
     trace_panel,
 )
-from gii.ui.updater import start_update
+from gii.ui.updater import start_command
 
 OUTCOMES = {
     "new": "novo",
@@ -25,12 +34,20 @@ OUTCOMES = {
     "quota": "parado pela cota",
 }
 
+RUN_KINDS = {
+    "update": "Atualização",
+    "fetch": "Captura de uma fonte",
+    "backup": "Backup",
+    "restore": "Restauração",
+    "purge": "Expurgo",
+}
+
 
 def run_update(context: Context) -> None:
     before = len(context.state.read("tentativas"))
     with st.status("Atualizando. A primeira vez pode levar alguns minutos.", expanded=True) as box:
         line = st.empty()
-        process = start_update(context.root)
+        process = start_command(context.root, "update")
         while process.poll() is None:
             done = context.state.read("tentativas")[before:]
             if done:
@@ -61,7 +78,7 @@ def show_source(context: Context, source: ActiveSource, attempts: list[dict], ac
         name.markdown(f"**{source.nome}**")
         with badge:
             if not usable:
-                status_badge("pendente", str(status))
+                status_badge("informacao" if status == SourceStatus.OFF else "pendente", str(status))
             elif health.failures_in_a_row:
                 status_badge("erro", f"Falha: {health.failures_in_a_row} seguida(s)")
             elif health.late:
@@ -83,6 +100,37 @@ def show_source(context: Context, source: ActiveSource, attempts: list[dict], ac
             st.caption(source.atribuicao)
 
 
+def run_backup(context: Context) -> None:
+    with st.spinner("Copiando. A primeira vez pode levar alguns minutos."):
+        code = start_command(context.root, "backup").wait()
+    runs = executions(context.state.read("execucoes"), context.clock.now())
+    message = runs[0].summary.get("message", "") if runs else ""
+    if code == 0:
+        st.success(f"Backup concluído: {message}", icon=":material/check_circle:")
+    else:
+        st.error(f"O backup não foi feito. {message}", icon=":material/error:")
+
+
+def show_space_and_backup(context: Context) -> None:
+    st.header("Espaço e backup")
+    limit = context.config.app.captura.limite_disco_gb
+    used = disk_usage(str(context.root))
+    share = disk_share(context.config, used)
+    st.progress(min(share, 1.0), f"Espaço: {used / 1024**3:.2f} de {limit:g} GB ({share:.0%})")
+    if not context.env.backup_dir:
+        empty_state(
+            "Backup não configurado.",
+            "Escreva GII_BACKUP_DIR= e uma pasta fora do GII no arquivo .env. "
+            "O passo a passo está no README.",
+        )
+        return
+    last = last_backup(context.state.read("backups"))
+    st.markdown(f"Último backup: {context.when(moment(last)) if last else 'nunca'}")
+    st.text(f"Pasta: {context.env.backup_dir}")
+    if st.button("Fazer backup agora", icon=":material/backup:"):
+        run_backup(context)
+
+
 def render() -> None:
     context = open_context()
     st.title("Saúde dos dados")
@@ -90,18 +138,20 @@ def render() -> None:
     if st.button("Atualizar agora", icon=":material/refresh:"):
         run_update(context)
 
-    attempts = context.state.read("tentativas")
-    acks = latest_acks(context.state.read("termos"))
+    attempts = current_attempts(context.state)
+    acks = current_acks(context.state)
     st.header("Fontes")
     for source in context.config.sources.fontes:
         if has_connector(source):
             show_source(context, source, attempts, acks.get(source.id))
 
-    st.header("Últimas atualizações")
+    show_space_and_backup(context)
+
+    st.header("Últimas execuções")
     runs = executions(context.state.read("execucoes"), context.clock.now())[:10]
     if not runs:
         empty_state(
-            "Nenhuma atualização até agora.",
+            "Nenhuma execução até agora.",
             "Aceite os termos de uma fonte e clique em Atualizar agora.",
         )
     else:
@@ -109,6 +159,7 @@ def render() -> None:
             [
                 {
                     "Início": context.when(run.started),
+                    "O quê": RUN_KINDS.get(run.kind, run.kind),
                     "Resultado": RUN_STATUS.get(run.status, run.status),
                     **{
                         label.capitalize(): (run.summary.get("outcomes") or {}).get(name, 0)

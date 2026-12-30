@@ -9,7 +9,7 @@ from gii.sources.terms import (
     REASONS,
     SourceStatus,
     acknowledge,
-    latest_acks,
+    current_acks,
     questions_for,
     source_status,
 )
@@ -37,6 +37,11 @@ def show_source(context: Context, source: ActiveSource, ack: dict | None) -> Non
         st.caption(f"{REASONS[status]} {source.atribuicao}")
         if ack:
             st.caption(f"Último aceite: {context.when(moment(ack))}")
+            if ack.get("storage") == "license_bound":
+                st.caption(
+                    f"Lembrete: apague estes dados quando a licença terminar, com "
+                    f"`gii purge {source.id}`."
+                )
         with st.expander("Ler os termos e responder", icon=":material/gavel:"):
             st.markdown(f"1. Abra e leia: [{source.termos_url}]({source.termos_url})")
             st.markdown(
@@ -81,7 +86,7 @@ def render() -> None:
     for problem in context.env.problems:
         st.warning(problem, icon=":material/warning:")
 
-    acks = latest_acks(context.state.read("termos"))
+    acks = current_acks(context.state)
     sources = context.config.sources.fontes
     st.header("Disponíveis agora")
     for source in sources:

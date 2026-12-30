@@ -2,7 +2,8 @@
 
 import streamlit as st
 
-from gii.sources.terms import SourceStatus, latest_acks, source_status
+from gii.data.backup import last_backup
+from gii.sources.terms import SourceStatus, current_acks, source_status
 from gii.ui.components import Context, explain_box, open_context, run_view, status_badge
 
 STEPS = (
@@ -22,7 +23,8 @@ STEPS = (
         "Escolher a pasta de backup",
         "E2",
         "Escolha uma pasta fora do GII, como um HD externo ou o OneDrive, e escreva o caminho em "
-        "`GII_BACKUP_DIR`, no arquivo `.env`. A cópia automática nasce na etapa E2.",
+        "`GII_BACKUP_DIR`, no arquivo `.env`. Depois, a cópia é feita sozinha uma vez por dia, "
+        "ao fim da atualização.",
     ),
     (
         "Preencher as chaves de acesso",
@@ -39,12 +41,12 @@ STEPS = (
 )
 
 
-PAGES = {1: ("views/fontes.py", "Abrir"), 2: ("views/saude.py", "Abrir")}
+PAGES = {1: "views/fontes.py", 2: "views/saude.py", 3: "views/saude.py"}
 
 
 def finished_steps(context: Context) -> set[int]:
     """Passos conferidos nos registros. Os das próximas etapas ainda não são conferidos."""
-    acks = latest_acks(context.state.read("termos"))
+    acks = current_acks(context.state)
     usable = (SourceStatus.RELEASED, SourceStatus.MANUAL)
     done = set()
     if any(
@@ -54,6 +56,8 @@ def finished_steps(context: Context) -> set[int]:
         done.add(1)
     if any(a.get("outcome") == "new" for a in context.state.read("tentativas")):
         done.add(2)
+    if context.env.backup_dir and last_backup(context.state.read("backups")):
+        done.add(3)
     return done
 
 
@@ -64,8 +68,8 @@ def render() -> None:
 
     st.header("Primeiros passos")
     st.caption(
-        "O programa está na etapa E1: captura e guarda os dados, mas ainda não mostra os valores. "
-        "Isso vem na E3."
+        "O programa está na etapa E2: captura, guarda e copia os dados, mas ainda não "
+        "mostra os valores. Isso vem na E3."
     )
     for number, (title, stage, guidance) in enumerate(STEPS, start=1):
         with st.container(border=True):
@@ -79,17 +83,17 @@ def render() -> None:
                 else:
                     status_badge("pendente", f"Pendente, a partir da {stage}")
             if number in PAGES:
-                page, label = PAGES[number]
-                action.page_link(page, label=label, icon=":material/arrow_forward:")
+                action.page_link(PAGES[number], label="Abrir", icon=":material/arrow_forward:")
             with action.popover("Como fazer", key=f"passo_{number}", width="stretch"):
                 st.markdown(guidance)
 
     explain_box(
         "A lista do que falta para o GII funcionar no seu computador.",
-        "O passo 1 fica concluído com uma fonte aceita; o 2, com a primeira captura. "
+        "O passo 1 fica concluído com uma fonte aceita; o 2, com a primeira captura; "
+        "o 3, com o primeiro backup. "
         "Os outros ainda não são conferidos.",
         "Os seus aceites e as tentativas de captura, guardados em dados/estado/.",
-        "Um passo que você já tenha feito, como escolher a pasta de backup, continua pendente "
+        "Um passo que você já tenha feito, como preencher uma chave, continua pendente "
         "até a etapa indicada.",
     )
 
