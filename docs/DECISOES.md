@@ -10,7 +10,7 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | | E9 | Premissas de custo do A0: 0,20% por lado, troca de 40% por mês, aluguel de 2% ao ano | aberta |
 | | E5 | A brapi permite guardar os dados? | aberta, perguntar ao fornecedor |
 | | E5 | Base de ajuste do preço da brapi | aberta, confirmar por teste |
-| 2026-12-30 | E0 | O repositório está **público**; a seção 13.5 recomenda privado | aberta, decidir antes do envio |
+| 2026-12-30 | E0 | O repositório fica **público**, embora a seção 13.5 recomende privado | aprovada |
 | 2026-12-30 | E0 | Diagnóstico em `core/diagnostics.py`, arquivo que a seção 4 não lista: a linha de comando e a tela usam o mesmo código | proposta |
 | 2026-12-30 | E0 | `trace_panel` e `time_travel_bar` (7.2) ficam para as etapas que criam os dados que eles mostram, E1 e E3 | proposta |
 | 2026-12-30 | E0 | `.streamlit/config.toml`: cores de alerta, erro e informação; sem o pedido de e-mail da primeira abertura, que travaria o `iniciar_gii.bat`; sem o botão "Deploy", que publica o app na internet | proposta |

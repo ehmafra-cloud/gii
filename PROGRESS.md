@@ -38,7 +38,7 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Testado no Windows:** NÃO. Nem o CI nem os arquivos `.bat` rodaram.
 **NÃO testado:** Windows, tempo de abertura das telas, Streamlit 1.52 (só a versão fixada, 1.69).
 **Decisões e dúvidas:** ver docs/DECISOES.md
-**Pendências para o usuário:** decidir se o repositório fica privado; seguir o roteiro de aceite da E0.
+**Pendências para o usuário:** seguir o roteiro de aceite da E0.
 **Como retomar:** conferir o CI do PR, fazer o merge e pedir a E1.
 
 ## Pendências do usuário
