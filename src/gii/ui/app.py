@@ -9,6 +9,7 @@ st.navigation(
         st.Page("views/inicio.py", title="Início", icon=":material/home:", default=True),
         st.Page("views/fontes.py", title="Fontes e termos", icon=":material/gavel:"),
         st.Page("views/saude.py", title="Saúde dos dados", icon=":material/monitor_heart:"),
+        st.Page("views/explorador.py", title="Explorador", icon=":material/query_stats:"),
         st.Page("views/ajuda.py", title="Ajuda e auditoria", icon=":material/help:"),
     ]
 ).run()

@@ -40,6 +40,7 @@ RUN_KINDS = {
     "backup": "Backup",
     "restore": "Restauração",
     "purge": "Expurgo",
+    "rebuild": "Banco refeito",
 }
 
 
@@ -178,8 +179,8 @@ def render() -> None:
         "diferente. Há atraso quando a verificação passa de 4 dias (fonte diária), 10 (semanal) "
         "ou 40 (mensal).",
         "Os registros de tentativas e de execuções, em dados/estado/.",
-        "Verificação em dia não garante que o número da fonte esteja certo. Os valores só "
-        "aparecem a partir da etapa E3.",
+        "Verificação em dia não garante que o número da fonte esteja certo. Compare "
+        "com o site de origem quando o número for importante.",
     )
 
 

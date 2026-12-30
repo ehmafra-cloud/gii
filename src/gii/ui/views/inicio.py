@@ -68,8 +68,8 @@ def render() -> None:
 
     st.header("Primeiros passos")
     st.caption(
-        "O programa está na etapa E2: captura, guarda e copia os dados, mas ainda não "
-        "mostra os valores. Isso vem na E3."
+        "O programa está na etapa E3: captura, guarda, copia e mostra os dados no "
+        "**Explorador**. O boletim semanal vem na E4."
     )
     for number, (title, stage, guidance) in enumerate(STEPS, start=1):
         with st.container(border=True):
