@@ -21,9 +21,8 @@ dev = [
   "hypothesis>=6.179", "respx>=0.23", "ruff>=0.17",
 ]
 
-# O comando "gii" é criado na etapa E0:
-# [project.scripts]
-# gii = "gii.cli:app"
+[project.scripts]
+gii = "gii.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
