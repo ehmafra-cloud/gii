@@ -6,7 +6,7 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 
 | Fase | Etapa | Nome | Estado |
 |---|---|---|---|
-| 1 | E0 | Fundação | não iniciada |
+| 1 | E0 | Fundação | parcial: falta CI e o seu aceite no Windows |
 | 1 | E1 | Cofre, termos e primeiras capturas | não iniciada |
 | 1 | E2 | Rotina diária, CVM e backup | não iniciada |
 | 1 | E3 | Banco e Explorador | não iniciada |
@@ -26,6 +26,20 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Testado no Linux, Python 3.12:** instalação com `requirements.lock`, `ruff`, os quatro testes do esqueleto e os dois temas num app de exemplo.
 **Conferido:** todos os pacotes fixados têm versão para Windows de 64 bits.
 **NÃO testado:** execução no Windows (instalação e arquivos `.bat`) e qualquer fonte real.
+
+## E0: Fundação (30/12/2026)
+**Status:** parcial. O código está completo; faltam o CI nos dois sistemas e o aceite do usuário.
+**Implementado:** `core/` (caminhos, configuração, relógio, log, segredos, diagnóstico), comandos `version`, `diagnose` e `logs --last-error`, telas Início e Ajuda e auditoria, temas claro e escuro.
+**Testado com dados sintéticos:** os seis testes obrigatórios da E0, com T13 e T14 (parte do relógio), no Linux com Python 3.12.
+**Testado com amostras escritas à mão:** não se aplica.
+**Testado com amostras reais:** não se aplica.
+**Testado ao vivo:** não se aplica, a etapa não usa a internet.
+**Testado no navegador (Chrome, Linux):** as duas telas nos dois temas, o botão de diagnóstico e um erro provocado em `configs/app.yaml`.
+**Testado no Windows:** NÃO. Nem o CI nem os arquivos `.bat` rodaram.
+**NÃO testado:** Windows, tempo de abertura das telas, Streamlit 1.52 (só a versão fixada, 1.69).
+**Decisões e dúvidas:** ver docs/DECISOES.md
+**Pendências para o usuário:** decidir se o repositório fica privado; seguir o roteiro de aceite da E0.
+**Como retomar:** conferir o CI do PR, fazer o merge e pedir a E1.
 
 ## Pendências do usuário
 Ver a seção 14 da especificação.

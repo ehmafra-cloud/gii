@@ -2,7 +2,7 @@
 
 Programa local e pessoal que guarda **o que se sabia em cada data**, resume a semana num boletim e mostra os riscos da sua carteira.
 
-> **Estado:** kit inicial. O programa ainda não foi criado. Ele nasce a partir da etapa E0 de `docs/00_especificacao_implementacao.md`.
+> **Estado:** etapa E0 (Fundação). O app abre, se explica e gera diagnóstico, mas **ainda não captura dados**. O andamento está em `PROGRESS.md`.
 
 ## Preparar o ambiente (Windows)
 
@@ -26,6 +26,18 @@ O último comando deve terminar com **VERDE**.
 | `iniciar_gii.bat` | Abre a interface | E0 |
 | `atualizar_dados.bat` | Captura os dados do dia | E1 |
 | `rodar_testes.bat` | Confere o programa | já funciona |
+
+Para trocar entre claro e escuro, use o menu de três pontos, no alto à direita.
+
+## Comandos
+
+Rode com `.venv\Scripts\gii <comando>`:
+
+| Comando | O que faz |
+|---|---|
+| `gii version` | Mostra a versão |
+| `gii diagnose` | Grava em `logs/` um diagnóstico sem chaves, para colar quando pedir ajuda |
+| `gii logs --last-error` | Mostra o último erro completo |
 
 ## Onde ficam seus dados
 
