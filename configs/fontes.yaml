@@ -1,0 +1,349 @@
+# Catálogo de fontes do GII 1.2. O programa SÓ LÊ este arquivo.
+# O aceite dos termos é seu e fica em dados/estado/termos.jsonl (comando: gii terms ack <fonte>).
+# Endereços, tamanhos e termos: páginas consultadas em 30/12/2026, por leitura automática. Confirme antes de aceitar.
+#
+# situacao: ativa | opcional (desligada até você ligar) | bloqueada (sem conector)
+# redistribuicao: livre | proibida | nao_informada  -> só "livre" entra em testes com amostra real e no dossiê
+# uso_historico: nenhum | mercado | vintages        -> ver seção 11.1 da especificação
+versao: 1
+fontes:
+  - id: bcb_sgs
+    nome: Banco Central, séries temporais (SGS)
+    dados: Selic, CDI, dólar, IPCA, IGP-M e atividade
+    situacao: ativa
+    captura_na_etapa: E1
+    leitura_na_etapa: E3
+    frequencia: diaria
+    acesso: "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados?formato=json&dataInicial={dd/MM/aaaa}&dataFinal={dd/MM/aaaa}"
+    limites: "Datas obrigatórias e no máximo 10 anos por consulta. Não usar SOAP."
+    tamanho: "menos de 100 MB por ano"
+    intervalo_minimo_s: 1
+    chave: null
+    termos_url: https://dadosabertos.bcb.gov.br/dataset/432-taxa-de-juros---meta-selic-definida-pelo-copom
+    leitura_dos_termos: "A página do conjunto indica licença ODbL"
+    atribuicao: "Fonte: Banco Central do Brasil, SGS (ODbL)"
+    redistribuicao: livre
+    uso_historico: nenhum
+    inicio_carga: 2000-01-01
+    # "conferido: false" = nome e unidade ainda não confirmados na página oficial da série (fazer na E1).
+    series:
+      - {codigo: 1, nome: "Dólar PTAX, venda", unidade: "R$ por US$", moeda: BRL, frequencia: diaria, conferido: false}
+      - {codigo: 11, nome: "Taxa Selic diária", unidade: "% ao dia", moeda: null, frequencia: diaria, conferido: false}
+      - {codigo: 12, nome: "Taxa CDI diária", unidade: "% ao dia", moeda: null, frequencia: diaria, conferido: false}
+      - {codigo: 432, nome: "Meta Selic definida pelo Copom", unidade: "% ao ano", moeda: null, frequencia: diaria, conferido: true}
+      - {codigo: 433, nome: "IPCA, variação mensal", unidade: "% ao mês", moeda: null, frequencia: mensal, conferido: false}
+      - {codigo: 189, nome: "IGP-M, variação mensal", unidade: "% ao mês", moeda: null, frequencia: mensal, conferido: false}
+      - {codigo: 24363, nome: "IBC-Br, sem ajuste sazonal", unidade: "índice", moeda: null, frequencia: mensal, conferido: false}
+
+  - id: bcb_focus
+    nome: Banco Central, expectativas de mercado (Focus)
+    dados: Medianas para IPCA, PIB, Selic e câmbio
+    situacao: ativa
+    captura_na_etapa: E1
+    leitura_na_etapa: E3
+    frequencia: diaria
+    acesso: "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais"
+    limites: "Publicado no primeiro dia útil da semana; verificar todo dia. Confirmar os nomes dos campos no Swagger da página."
+    tamanho: "menos de 50 MB por ano"
+    intervalo_minimo_s: 1
+    chave: null
+    termos_url: https://dadosabertos.bcb.gov.br/dataset/expectativas-mercado
+    leitura_dos_termos: "Licença ODbL"
+    atribuicao: "Fonte: Banco Central do Brasil, Focus (ODbL)"
+    redistribuicao: livre
+    uso_historico: nenhum
+    inicio_carga: 2015-01-01
+    indicadores: ["IPCA", "PIB Total", "Selic", "Câmbio"]
+
+  - id: tesouro_direto
+    nome: Tesouro Transparente, preços e taxas do Tesouro Direto
+    dados: Taxas e preços de compra e venda por título, desde 2002
+    situacao: ativa
+    captura_na_etapa: E1
+    leitura_na_etapa: E3
+    frequencia: diaria
+    acesso: "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv"
+    limites: "Um só arquivo, com o histórico completo"
+    tamanho: "cerca de 1 GB por ano (14 MB por captura, compactados; estimativa)"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto
+    leitura_dos_termos: "Licença ODbL"
+    atribuicao: "Fonte: Tesouro Nacional, Tesouro Transparente (ODbL)"
+    redistribuicao: livre
+    uso_historico: nenhum
+
+  - id: nefin_factors
+    nome: NEFIN (USP), fatores de risco do Brasil
+    dados: Mercado, tamanho, valor, momentum, iliquidez e taxa livre de risco, por dia, desde 2001
+    situacao: ativa
+    captura_na_etapa: E1
+    leitura_na_etapa: E8
+    frequencia: semanal
+    acesso: "https://nefin.com.br/nefindata/risk-factors/nefin_factors.csv"
+    limites: "Versão ponderada por valor. Retornos em fração (0,01 = 1%). Atualizado sem data fixa, com meses de atraso. Confirmar nomes das colunas."
+    tamanho: "menos de 20 MB por ano"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://nefin.com.br/data/risk-factors/
+    leitura_dos_termos: "Livre para acadêmicos e profissionais, com citação em trabalhos publicados. A página ensina a ler o arquivo por programa. Não fala de armazenamento nem de redistribuição"
+    atribuicao: "Fonte: NEFIN (2026). Risk Factors. Center for Research in Financial Economics, University of São Paulo"
+    redistribuicao: nao_informada
+    uso_historico: mercado
+
+  - id: cvm_informe_diario
+    nome: CVM, informe diário de fundos
+    dados: Patrimônio, cota, captação, resgate e cotistas por fundo
+    situacao: ativa
+    captura_na_etapa: E2
+    leitura_na_etapa: E10
+    frequencia: semanal
+    acesso: "https://dados.cvm.gov.br/dados/FI/DOC/INF_DIARIO/DADOS/inf_diario_fi_{AAAAMM}.zip"
+    limites: "Toda semana: mês atual e anterior. Todo mês: os dez meses antes desses"
+    tamanho: "cerca de 2,4 GB por ano (9 a 12 MB por arquivo mensal)"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://dados.cvm.gov.br/dataset/fi-doc-inf_diario
+    leitura_dos_termos: "Licença ODbL"
+    atribuicao: "Fonte: Comissão de Valores Mobiliários, dados abertos (ODbL)"
+    redistribuicao: livre
+    uso_historico: nenhum
+
+  - id: cvm_cadastro
+    nome: CVM, cadastro de fundos e classes
+    dados: Classificação de cada fundo e indicação de fundo de cotas
+    situacao: ativa
+    captura_na_etapa: E2
+    leitura_na_etapa: E10
+    frequencia: mensal
+    acesso: "https://dados.cvm.gov.br/dados/FI/CAD/DADOS/registro_fundo_classe.zip e https://dados.cvm.gov.br/dados/FI/CAD/DADOS/cad_fi.csv"
+    limites: "Dois arquivos: fundos adaptados e não adaptados à Resolução CVM 175"
+    tamanho: "cerca de 0,2 GB por ano (7 MB e 17 MB por captura)"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://dados.cvm.gov.br/dataset/fi-cad
+    leitura_dos_termos: "Licença ODbL"
+    atribuicao: "Fonte: Comissão de Valores Mobiliários, dados abertos (ODbL)"
+    redistribuicao: livre
+    uso_historico: nenhum
+
+  - id: massive_us_prices
+    nome: Massive (ex-Polygon), preços dos EUA
+    dados: Preço diário sem ajuste, desdobramentos e dividendos
+    situacao: ativa
+    captura_na_etapa: E5
+    leitura_na_etapa: E5
+    frequencia: diaria
+    acesso: "https://api.massive.com/v2/aggs/ticker/{ticker}/range/1/day/{de}/{ate}?adjusted=false ; https://api.massive.com/stocks/v1/splits ; https://api.massive.com/stocks/v1/dividends"
+    limites: "Plano gratuito: 5 requisições por minuto e 2 anos de histórico. Chave no cabeçalho Authorization: Bearer"
+    tamanho: "menos de 50 MB por ano"
+    intervalo_minimo_s: 13
+    chave: MASSIVE_API_KEY
+    base_ajuste: sem_ajuste
+    termos_url: https://massive.com/legal/market-data-terms-of-service
+    leitura_dos_termos: "Uso pessoal e não comercial. Guardar é permitido enquanto durar a licença; apagar em até 30 dias depois do fim. Veda redistribuir e treinar modelos"
+    atribuicao: "Fonte: Massive"
+    redistribuicao: proibida
+    uso_historico: nenhum
+
+  - id: brapi_br_prices
+    nome: brapi.dev, preços da B3
+    dados: Preço diário de ações e ETFs brasileiros
+    situacao: ativa
+    captura_na_etapa: E5
+    leitura_na_etapa: E5
+    frequencia: diaria
+    acesso: "https://brapi.dev/api/v2/stocks/historical?symbols={ticker}&range=1mo&interval=1d&sortOrder=asc"
+    limites: "Plano gratuito: 1 ativo por requisição e 3 meses de histórico. O site informa ora 1.000, ora 15.000 requisições por mês: usar 1.000. Histórico de FIIs exige plano Pro. Chave no cabeçalho Authorization: Bearer"
+    tamanho: "menos de 50 MB por ano"
+    intervalo_minimo_s: 2
+    cota_mensal: 1000
+    chave: BRAPI_TOKEN
+    base_ajuste: desconhecida
+    termos_url: https://brapi.dev/terms-of-use
+    leitura_dos_termos: "Veda revender e redistribuir. Não fala de armazenamento: perguntar ao fornecedor antes de aceitar"
+    atribuicao: "Fonte: brapi.dev"
+    redistribuicao: proibida
+    uso_historico: nenhum
+
+  - id: cvm_dfp
+    nome: CVM, demonstrações anuais (DFP)
+    dados: Balanços anuais das companhias abertas
+    situacao: opcional
+    captura_na_etapa: E2
+    leitura_na_etapa: null
+    frequencia: mensal
+    acesso: "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_{AAAA}.zip"
+    limites: "Só captura: nenhuma página usa este dado ainda"
+    tamanho: "não medido"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://dados.cvm.gov.br/dataset/cia_aberta-doc-dfp
+    leitura_dos_termos: "Página não aberta nesta revisão; os demais conjuntos da CVM usam ODbL"
+    atribuicao: "Fonte: Comissão de Valores Mobiliários, dados abertos"
+    redistribuicao: nao_informada
+    uso_historico: nenhum
+
+  - id: cvm_itr
+    nome: CVM, demonstrações trimestrais (ITR)
+    dados: Balanços trimestrais das companhias abertas
+    situacao: opcional
+    captura_na_etapa: E2
+    leitura_na_etapa: null
+    frequencia: mensal
+    acesso: "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/itr_cia_aberta_{AAAA}.zip"
+    limites: "Só captura: nenhuma página usa este dado ainda"
+    tamanho: "cerca de 0,4 GB por ano (30 MB por captura)"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://dados.cvm.gov.br/dataset/cia_aberta-doc-itr
+    leitura_dos_termos: "Página não aberta nesta revisão; os demais conjuntos da CVM usam ODbL"
+    atribuicao: "Fonte: Comissão de Valores Mobiliários, dados abertos"
+    redistribuicao: nao_informada
+    uso_historico: nenhum
+
+  - id: cvm_cda
+    nome: CVM, carteiras de fundos (CDA)
+    dados: Composição mensal das carteiras
+    situacao: opcional
+    captura_na_etapa: E2
+    leitura_na_etapa: null
+    frequencia: mensal
+    acesso: "https://dados.cvm.gov.br/dados/FI/DOC/CDA/DADOS/cda_fi_{AAAAMM}.zip"
+    limites: "Últimos três meses. Só captura: nenhuma página usa este dado ainda. Os nomes internos mudam por período (cda_fiim_* e cda_fie_*)"
+    tamanho: "cerca de 0,8 GB por ano (15 a 26 MB por arquivo)"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://dados.cvm.gov.br/dataset/fi-doc-cda
+    leitura_dos_termos: "Página não aberta nesta revisão; os demais conjuntos da CVM usam ODbL"
+    atribuicao: "Fonte: Comissão de Valores Mobiliários, dados abertos"
+    redistribuicao: nao_informada
+    uso_historico: nenhum
+
+  - id: bls
+    nome: Bureau of Labor Statistics
+    dados: Inflação e emprego dos EUA
+    situacao: ativa
+    captura_na_etapa: E11
+    leitura_na_etapa: E11
+    frequencia: mensal
+    acesso: "API pública do BLS (confirmar na E11)"
+    limites: "Limites de uso a confirmar na documentação"
+    tamanho: "pequeno"
+    intervalo_minimo_s: 2
+    chave: BLS_API_KEY
+    termos_url: https://www.bls.gov/developers/termsOfService.htm
+    leitura_dos_termos: "Exige citar a data de acesso e exibir um aviso. Não fala de armazenamento"
+    atribuicao: "Fonte: BLS.gov. BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov."
+    redistribuicao: nao_informada
+    uso_historico: nenhum
+
+  - id: bea
+    nome: Bureau of Economic Analysis
+    dados: PIB e renda dos EUA
+    situacao: ativa
+    captura_na_etapa: E11
+    leitura_na_etapa: E11
+    frequencia: mensal
+    acesso: "https://apps.bea.gov/api/data"
+    limites: "100 requisições por minuto, segundo terceiros; confirmar"
+    tamanho: "pequeno"
+    intervalo_minimo_s: 2
+    chave: BEA_API_KEY
+    termos_url: https://apps.bea.gov/api/signup/
+    leitura_dos_termos: "O cadastro da chave apresenta os termos de serviço. Não lidos nesta revisão"
+    atribuicao: "This product uses the Bureau of Economic Analysis (BEA) Data API but is not endorsed or certified by BEA."
+    redistribuicao: nao_informada
+    uso_historico: nenhum
+
+  - id: fed_board
+    nome: Federal Reserve Board, juros H.15
+    dados: Curva de juros dos EUA
+    situacao: ativa
+    captura_na_etapa: E11
+    leitura_na_etapa: E11
+    frequencia: diaria
+    acesso: "https://www.federalreserve.gov/datadownload/ (publicação H15, saída CSV)"
+    limites: "Pedir só as séries usadas: o pacote completo passa de 60 MB"
+    tamanho: "pequeno, se filtrado"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://www.federalreserve.gov/disclaimer.htm
+    leitura_dos_termos: "Domínio público, salvo indicação em contrário. Pede citar o Board como fonte"
+    atribuicao: "Fonte: Board of Governors of the Federal Reserve System"
+    redistribuicao: livre
+    uso_historico: nenhum
+
+  - id: philly_rtdsm
+    nome: Fed da Filadélfia, Real-Time Data Set
+    dados: Versões históricas das séries macro dos EUA
+    situacao: ativa
+    captura_na_etapa: E11
+    leitura_na_etapa: E11
+    frequencia: mensal
+    acesso: "https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/real-time-data-set-for-macroeconomists"
+    limites: "Arquivos por variável; escolher as usadas na E11"
+    tamanho: "pequeno"
+    intervalo_minimo_s: 5
+    chave: null
+    termos_url: https://www.philadelphiafed.org/about-us/privacy-notice
+    leitura_dos_termos: "Página de termos localizada, mas não lida por inteiro nesta revisão"
+    atribuicao: "Fonte: Federal Reserve Bank of Philadelphia, Real-Time Data Set for Macroeconomists"
+    redistribuicao: nao_informada
+    uso_historico: vintages
+
+  - id: cftc_cot
+    nome: CFTC, posições em futuros (COT)
+    dados: Posições compradas e vendidas por categoria
+    situacao: ativa
+    captura_na_etapa: E11
+    leitura_na_etapa: E11
+    frequencia: semanal
+    acesso: "API em https://publicreporting.cftc.gov (confirmar na E11)"
+    limites: "Publicado às sextas, com dados da terça anterior"
+    tamanho: "pequeno"
+    intervalo_minimo_s: 2
+    chave: null
+    termos_url: https://www.cftc.gov/WebPolicy/index.htm
+    leitura_dos_termos: "Informação do governo em domínio público"
+    atribuicao: "Fonte: U.S. Commodity Futures Trading Commission"
+    redistribuicao: livre
+    uso_historico: nenhum
+
+  - id: fred_alfred
+    nome: FRED e ALFRED
+    dados: Macro dos EUA com versões históricas
+    situacao: bloqueada
+    termos_url: https://fred.stlouisfed.org/legal/terms/
+    motivo: "Os termos vedam guardar o conteúdo em banco, arquivo ou cache, mesmo para uso pessoal. Só com autorização escrita"
+  - id: anbima_ettj
+    nome: ANBIMA, curva de juros (ETTJ)
+    dados: Curvas prefixada e IPCA
+    situacao: bloqueada
+    termos_url: https://www.anbima.com.br/pt_br/termos-de-uso.htm
+    motivo: "Os termos do portal vedam ferramentas automatizadas. Só com autorização escrita ou contrato"
+  - id: b3_cotahist
+    nome: B3, cotações históricas e espelhos
+    dados: Preços da B3 sem ajuste
+    situacao: bloqueada
+    termos_url: https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/historico/mercado-a-vista/cotacoes-historicas/
+    motivo: "A B3 veda coleta automatizada, inclusive por IA. Só com autorização"
+  - id: french_us
+    nome: Kenneth French, carteiras e fatores dos EUA
+    dados: Retornos diários desde 1926
+    situacao: bloqueada
+    termos_url: https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
+    motivo: "Oferecida a acadêmicos, sem redistribuição e com permissão revogável. Uso pessoal não é mencionado. Só com autorização"
+
+# Sem conector e sem etapa. Não implementar.
+fora_do_escopo:
+  - {id: ici_etf_flows, motivo: "Dados estatísticos restritos a membros e assinantes"}
+  - {id: sec_edgar, motivo: "Nenhuma página ou cálculo usa; os documentos têm data e não se perdem"}
+  - {id: eodhd_prices, motivo: "Fonte paga opcional. As páginas do fornecedor divergem sobre guardar os dados após cancelar"}
+  - {id: yfinance, motivo: "Termos vedam coleta automatizada; uso manual acontece fora do GII"}
+  - {id: stooq, motivo: "Encerra a oferta de dados em 01/01/2027"}
+  - {id: tiingo, motivo: "Plano gratuito veda armazenamento"}
+  - {id: alpha_vantage, motivo: "25 requisições por dia e 100 pregões"}
+  - {id: finnhub, motivo: "Plano gratuito sem histórico de preços"}
+  - {id: fmp, motivo: "Plano gratuito sem cobertura do Brasil"}
+  - {id: google_finance, motivo: "Sem API"}

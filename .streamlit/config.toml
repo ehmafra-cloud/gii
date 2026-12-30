@@ -1,0 +1,41 @@
+# O app segue o tema do sistema. Para trocar: menu de três pontos, no alto à direita.
+# As cores são as da seção 7.1 da especificação e se repetem em src/gii/ui/theme.py (há teste).
+[theme.dark]
+primaryColor = "#2EC4B6"
+backgroundColor = "#0E1A24"
+secondaryBackgroundColor = "#15242F"
+textColor = "#E8EEF2"
+linkColor = "#2EC4B6"
+greenTextColor = "#2EC4B6"
+orangeTextColor = "#F2B134"
+redTextColor = "#F0777A"
+blueTextColor = "#6FA8DC"
+greenBackgroundColor = "#15242F"
+orangeBackgroundColor = "#15242F"
+redBackgroundColor = "#15242F"
+blueBackgroundColor = "#15242F"
+
+[theme.light]
+primaryColor = "#0B7A70"
+backgroundColor = "#F7FAFB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#14212B"
+linkColor = "#0B7A70"
+greenTextColor = "#0B7A70"
+orangeTextColor = "#8A5A00"
+redTextColor = "#B3262B"
+blueTextColor = "#1F5FA8"
+greenBackgroundColor = "#FFFFFF"
+orangeBackgroundColor = "#FFFFFF"
+redBackgroundColor = "#FFFFFF"
+blueBackgroundColor = "#FFFFFF"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "localhost"
+showEmailPrompt = false                    # sem isto, a primeira abertura para e pede um e-mail
+
+[client]
+toolbarMode = "viewer"                     # tira o botão "Deploy", que publica o app na internet
