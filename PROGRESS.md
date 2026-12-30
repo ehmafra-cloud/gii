@@ -77,8 +77,8 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Testado com amostras reais:** NÃO.
 **Testado ao vivo:** NÃO. Os leitores ainda não viram os arquivos reais do usuário.
 **Testado no navegador (Chrome, Linux):** Explorador nos dois temas, com viagem no tempo; abriu em cerca de 1 segundo com dados de exemplo.
-**Testado no Windows:** NÃO.
-**NÃO testado:** arquivos reais, Windows, reconstrução com um ano de capturas.
+**Testado no Windows:** pelo usuário: 170 de 171 passaram. A falha era do teste, que esperava o arquivo de trava, apagado pelo Windows; falta repetir esse teste.
+**NÃO testado:** arquivos reais, reconstrução com um ano de capturas.
 **Decisões e dúvidas:** ver docs/DECISOES.md
 **Pendências para o usuário:** montar o banco, conferir a meta Selic com o site do Banco Central e seguir o roteiro de aceite.
 **Como retomar:** corrigir o que os arquivos reais mostrarem, fazer o merge e pedir a E4.

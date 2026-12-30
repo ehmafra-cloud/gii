@@ -341,4 +341,5 @@ def test_leftover_files_are_removed(root):
     save_sgs(root, at(2027, 1, 1), [("01/11/2026", "0,45")])
     rebuild(root, load_config(root).sources)
     names = {p.name for p in Path(root / "dados").iterdir()}
-    assert names == {"brutos", "gii.duckdb", "gii.duckdb.lock"}
+    # O arquivo de trava some sozinho no Windows e fica no Linux: os dois estão certos.
+    assert names - {"gii.duckdb.lock"} == {"brutos", "gii.duckdb"}
