@@ -17,8 +17,15 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-30 | E0 | A limpeza de 90 dias apaga só os logs do GII. Arquivos `diagnostico_*.md` ficam, e gerar de novo no mesmo dia substitui o do dia | proposta |
 | 2026-12-30 | E0 | Linha com nome não reconhecido no `.env` gera aviso sem mostrar o conteúdo, que pode ser uma chave colada no lugar errado | proposta |
 | 2026-12-30 | E1 | Séries 1, 11 e 24363 do SGS conferidas em dadosabertos.bcb.gov.br. As páginas das séries 12 (CDI), 433 (IPCA) e 189 (IGP-M) não foram localizadas: seguem `conferido: false` | aberta, conferir antes da E3 |
-| 2026-12-30 | E1 | Campos do Focus (`Indicador`, `Data`, `DataReferencia`, `Mediana`, `baseCalculo`) vistos em documentação de terceiros, não numa chamada real | aberta, confirmar com o teste `live` |
+| 2026-12-30 | E1 | Campos do Focus (`Indicador`, `Data`, `DataReferencia`, `Mediana`, `baseCalculo`) confirmados pelo teste `live` do usuário | resolvida |
 | 2026-12-30 | E1 | "Falhas seguidas" conta execuções com ao menos uma falha na fonte, não tentativas | proposta |
 | 2026-12-30 | E1 | Se a fonte pedir espera maior que 5 minutos (`Retry-After`), o recurso falha e volta na próxima atualização | proposta |
 | 2026-12-30 | E1 | `gii fetch` usa a mesma trava do `gii update`, para dois processos não gravarem o mesmo recurso | proposta |
 | 2026-12-30 | E1 | O aceite no comando pede para digitar SIM, porque a confirmação padrão do Typer só entende inglês | proposta |
+| 2026-12-30 | E0 e E1 | Merge na `main` antes do CI, que ficou parado na fila do GitHub. Os testes passaram no Linux e no Windows do usuário | aprovada como exceção |
+| 2026-12-30 | E2 | Captura, backup, restauração e expurgo usam a mesma trava e aparecem em `execucoes.jsonl`. Código comum em `data/runs.py`, arquivo que a seção 4 não lista | proposta |
+| 2026-12-30 | E2 | O backup também para se um registro foi alterado ou sumiu, e não só se ficou menor | proposta |
+| 2026-12-30 | E2 | Falha no backup automático marca a atualização como "com falhas", sem desfazer a captura | proposta |
+| 2026-12-30 | E2 | `gii restore` junta os registros do backup com os que já existem aqui, para nenhum aceite se perder | proposta |
+| 2026-12-30 | E2 | O expurgo só vale para fonte aceita com "Só enquanto a licença durar" e encerra o aceite: a fonte volta a Pendente, senão seria baixada de novo no dia seguinte | proposta |
+| 2026-12-30 | E2 | CDA: "últimos três meses" são os três já encerrados, porque o mês em curso não existe na fonte | proposta |
