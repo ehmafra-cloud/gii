@@ -39,3 +39,10 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-30 | E3 | `salto`: variação maior que 8 desvios-padrão dos 250 valores anteriores da série. Exige 250 valores, e série que ficou constante não gera aviso | proposta |
 | 2026-12-30 | E3 | Banco ilegível ou de outra versão é refeito sozinho, com registro no log, porque é derivado | proposta |
 | 2026-12-30 | E3 | `asof_prices` fica para a E5, junto com os preços. As tabelas já existem | proposta |
+| 2026-12-30 | E3 | Merge na `main` antes do CI, com os testes verdes no Linux e no Windows do usuário | aprovada como exceção |
+| 2026-12-30 | E4 | Variação: em % para dólar, IBC-Br e câmbio do Focus; em pontos percentuais para taxas e índices mensais. Se o período mudou, mostra o valor e o período anteriores | proposta |
+| 2026-12-30 | E4 | IPCA em 12 meses calculado pelo GII, compondo as 12 variações. Se faltar um mês, "sem dado" | proposta |
+| 2026-12-30 | E4 | Tesouro: entre os títulos sem juros semestrais cotados na data-base mais recente, o de vencimento mais perto de 3 e de 10 anos | proposta |
+| 2026-12-30 | E4 | "Números revisados" mostra até 30 linhas, dos períodos mais recentes, e diz quantas ficaram de fora | proposta |
+| 2026-12-30 | E4 | Se o banco não foi atualizado, o boletim espera a próxima atualização, para não publicar número velho | proposta |
+| 2026-12-30 | E4 | Arquivos `report/weeks.py` e `core/text.py`, que a seção 4 não lista: semana ISO e formato dos números, usados em mais de um lugar | proposta |
