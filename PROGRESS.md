@@ -6,7 +6,7 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 
 | Fase | Etapa | Nome | Estado |
 |---|---|---|---|
-| 1 | E0 | Fundação | parcial: falta CI e o seu aceite no Windows |
+| 1 | E0 | Fundação | parcial: verde no Windows; faltam o CI e o fim do aceite |
 | 1 | E1 | Cofre, termos e primeiras capturas | não iniciada |
 | 1 | E2 | Rotina diária, CVM e backup | não iniciada |
 | 1 | E3 | Banco e Explorador | não iniciada |
@@ -35,8 +35,8 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Testado com amostras reais:** não se aplica.
 **Testado ao vivo:** não se aplica, a etapa não usa a internet.
 **Testado no navegador (Chrome, Linux):** as duas telas nos dois temas, o botão de diagnóstico e um erro provocado em `configs/app.yaml`.
-**Testado no Windows:** NÃO. Nem o CI nem os arquivos `.bat` rodaram.
-**NÃO testado:** Windows, tempo de abertura das telas, Streamlit 1.52 (só a versão fixada, 1.69).
+**Testado no Windows:** pelo usuário, no Windows 10 com Python 3.12.10: instalação e `rodar_testes.bat` verde (54 testes); `iniciar_gii.bat` iniciou o servidor. O CI ainda não rodou.
+**NÃO testado:** aparência das telas e botão de diagnóstico no Windows (aguardam o usuário), `atualizar_dados.bat`, tempo de abertura das telas, Streamlit 1.52 (só a versão fixada, 1.69).
 **Decisões e dúvidas:** ver docs/DECISOES.md
 **Pendências para o usuário:** seguir o roteiro de aceite da E0.
 **Como retomar:** conferir o CI do PR, fazer o merge e pedir a E1.
