@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from gii.core.config import Config, EnvSettings
 from gii.data.backup import last_backup
 from gii.data.state import State, after_purges, moment
+from gii.report.weeks import Week, closed_weeks
 from gii.sources.registry import has_connector
 from gii.sources.terms import SourceStatus, current_acks, source_status
 
@@ -66,6 +67,17 @@ def source_health(
 def current_attempts(state: State) -> list[dict]:
     """Tentativas em vigor: as anteriores a um expurgo da fonte não contam."""
     return after_purges(state.read("tentativas"), state.read("expurgos"))
+
+
+def check_moments(attempts: list[dict]) -> list[datetime]:
+    """Instantes das verificações que deram certo, em qualquer fonte."""
+    return [moment(a) for a in attempts if a.get("outcome") in CHECKED]
+
+
+def lost_weeks(attempts: list[dict], known_at: datetime) -> list[Week]:
+    """Semanas encerradas sem nenhuma verificação: o que mudou nelas pode ter se perdido."""
+    known = [instant for instant in check_moments(attempts) if instant <= known_at]
+    return closed_weeks(known, known_at)[1]
 
 
 def disk_share(config: Config, used: int) -> float:

@@ -2,7 +2,7 @@
 
 Programa local e pessoal que guarda **o que se sabia em cada data**, resume a semana num boletim e mostra os riscos da sua carteira.
 
-> **Estado:** etapa E3. O GII captura, guarda e copia os dados, e mostra no **Explorador** as séries do Banco Central, do Focus e do Tesouro. O boletim semanal vem na E4. O andamento está em `PROGRESS.md`.
+> **Estado:** etapa E4. O GII captura, guarda e copia os dados, mostra as séries no **Explorador** e resume cada semana encerrada em **Boletins**. Os preços de ações e ETFs vêm na E5. O andamento está em `PROGRESS.md`.
 
 ## Preparar o ambiente (Windows)
 
@@ -43,6 +43,7 @@ Rode com `.venv\Scripts\gii <comando>`:
 | `gii update` | Captura o que está na hora, de todas as fontes liberadas |
 | `gii fetch <fonte>` | Captura uma fonte agora, sem olhar a periodicidade |
 | `gii rebuild` | Refaz o banco a partir das capturas guardadas |
+| `gii bulletin` | Gera os boletins que faltam. Com `--republish 2027-S03`, cria uma nova edição ao lado da original |
 | `gii backup` | Copia seus dados para a pasta de backup |
 | `gii restore <pasta>` | Traz um backup de volta, só numa instalação sem capturas |
 | `gii purge <fonte>` | Apaga os dados de uma fonte, aqui e no backup, quando a licença termina |
@@ -52,6 +53,10 @@ Rode com `.venv\Scripts\gii <comando>`:
 1. Abra `iniciar_gii.bat` e vá em **Fontes e termos**. Leia os termos de cada fonte e responda às três perguntas.
 2. Em **Saúde dos dados**, clique em **Atualizar agora**. A primeira vez pode levar alguns minutos.
 3. Repita **Atualizar agora** nos outros dias: o que o GII não captura num dia, e a fonte muda depois, se perde.
+
+## Boletim semanal
+
+Sai sozinho na primeira **atualização** feita depois do domingo que encerra a semana, no horário de São Paulo. Semana sem nenhuma atualização vira **semana perdida**, sem boletim. Os arquivos ficam em `resultados/boletins/` e abrem sem internet.
 
 ## Backup
 

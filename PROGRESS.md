@@ -9,8 +9,8 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 | 1 | E0 | Fundação | na `main`; o CI ainda não rodou |
 | 1 | E1 | Cofre, termos e primeiras capturas | na `main`, com captura real; o CI ainda não rodou |
 | 1 | E2 | Rotina diária, CVM e backup | na `main`; o CI ainda não rodou |
-| 1 | E3 | Banco e Explorador | parcial: faltam o CI e o aceite no Windows |
-| 1 | E4 | Boletim semanal | não iniciada |
+| 1 | E3 | Banco e Explorador | na `main`; o CI ainda não rodou |
+| 1 | E4 | Boletim semanal | parcial: faltam o CI e o aceite no Windows |
 | 1 | E5 | Preços | não iniciada |
 | 1 | E6 | Carteira | não iniciada |
 | 1 | E7 | Dossiê e fechamento da fase 1 | não iniciada |
@@ -70,18 +70,32 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Como retomar:** seguir para a E3.
 
 ## E3: Banco e Explorador (30/12/2026)
-**Status:** parcial. O código está completo; faltam o CI e o aceite do usuário.
+**Status:** concluída, com merge antes do CI por decisão do usuário.
 **Implementado:** banco DuckDB derivado dos brutos, leitura de SGS, Focus e Tesouro, viagem no tempo, avisos de qualidade, `gii rebuild`, banco atualizado pela rotina, por `restore` e por `purge`, tela Explorador.
 **Testado com dados sintéticos:** T1 a T5, T7 a T9, T11, T14 e os sete testes da etapa, no Linux com Python 3.12. T1, T2, T4, T5 e T7 são testes de propriedade contra uma segunda implementação em Python puro. Arquivo do Tesouro com 250 mil linhas: primeira leitura em 4 s, segunda em 2 s.
 **Testado com amostras escritas à mão:** respostas no formato das três fontes.
 **Testado com amostras reais:** NÃO.
-**Testado ao vivo:** NÃO. Os leitores ainda não viram os arquivos reais do usuário.
+**Testado ao vivo:** pelo usuário: banco montado com os arquivos reais e roteiro do Explorador seguido. Ele informou que "tudo funcionou", sem detalhar valores.
 **Testado no navegador (Chrome, Linux):** Explorador nos dois temas, com viagem no tempo; abriu em cerca de 1 segundo com dados de exemplo.
-**Testado no Windows:** pelo usuário: 170 de 171 passaram. A falha era do teste, que esperava o arquivo de trava, apagado pelo Windows; falta repetir esse teste.
-**NÃO testado:** arquivos reais, reconstrução com um ano de capturas.
+**Testado no Windows:** pelo usuário: 170 de 171 passaram. A falha era do teste, que esperava o arquivo de trava, apagado pelo Windows. Corrigido e repetido com sucesso.
+**NÃO testado:** reconstrução com um ano de capturas.
 **Decisões e dúvidas:** ver docs/DECISOES.md
-**Pendências para o usuário:** montar o banco, conferir a meta Selic com o site do Banco Central e seguir o roteiro de aceite.
-**Como retomar:** corrigir o que os arquivos reais mostrarem, fazer o merge e pedir a E4.
+**Pendências para o usuário:** nenhuma.
+**Como retomar:** seguir para a E4.
+
+## E4: Boletim semanal (30/12/2026)
+**Status:** parcial. O código está completo; faltam o CI e o aceite do usuário.
+**Implementado:** boletim por semana ISO em HTML, Markdown e manifesto, com SVG próprio; geração pela rotina e por `gii bulletin`; nova edição com `--republish`; semanas perdidas; tela Boletins com leitura, conferência do SHA-256 e comparação.
+**Testado com dados sintéticos:** os sete testes obrigatórios da E4, com T12 e T15, no Linux com Python 3.12.
+**Testado com amostras escritas à mão:** duas semanas simuladas de SGS e Tesouro.
+**Testado com amostras reais:** NÃO.
+**Testado ao vivo:** NÃO. O primeiro boletim real sai na primeira atualização a partir de 04/01/2027.
+**Testado no navegador (Chrome, Linux):** tela Boletins e o HTML aberto fora do app, sem internet, no tema escuro.
+**Testado no Windows:** NÃO.
+**NÃO testado:** dados reais, Windows, impressão.
+**Decisões e dúvidas:** ver docs/DECISOES.md
+**Pendências para o usuário:** atualizar numa segunda-feira e conferir dois números com os sites de origem.
+**Como retomar:** conferir o primeiro boletim real e pedir a E5.
 
 ## Pendências do usuário
 Ver a seção 14 da especificação.

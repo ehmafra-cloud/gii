@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from gii.core.text import number
 from gii.data.asof import (
     asof_series,
     captures_stamp,
@@ -45,12 +46,6 @@ def read_series(path: str, series_id: str, known_at: datetime, stamp: str) -> pd
     """`stamp` muda quando o banco lê algo novo, e o cache se refaz."""
     with open_db(Path(path)) as con:
         return asof_series(con, series_id, known_at)
-
-
-def number(value: float, places: int) -> str:
-    """1234.5 vira '1.234,50'. Número muito pequeno ganha mais casas."""
-    places = 6 if 0 < abs(value) < 0.1 else places
-    return f"{value:,.{places}f}".translate(str.maketrans(",.", ".,"))
 
 
 def show_missing_database(context: Context) -> None:
