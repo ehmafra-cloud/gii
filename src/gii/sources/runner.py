@@ -15,6 +15,8 @@ from gii.core.errors import GiiError
 from gii.core.logs import log_event
 from gii.core.redact import redact
 from gii.data.backup import backed_up_today, make_backup, used_bytes
+from gii.data.db import BUSY_MESSAGE, DatabaseBusy
+from gii.data.normalize import normalize
 from gii.data.runs import RunResult, locked_run
 from gii.data.state import State, after_purges, moment
 from gii.data.vault import save_capture
@@ -112,10 +114,25 @@ class Runner:
 
     def _execute(self, kind: str, sources: list[ActiveSource], only_due: bool) -> RunResult:
         def action() -> RunResult:
-            result = self._capture(sources, only_due)
+            result = self._read_into_database(self._capture(sources, only_due))
             return self._daily_backup(result) if kind == "update" else result
 
         return locked_run(self.state, kind, action)
+
+    def _read_into_database(self, result: RunResult) -> RunResult:
+        """Os brutos já estão guardados: falha aqui não perde nada."""
+        try:
+            report = normalize(self.root, self.config.sources, self._connectors)
+            failed = report.errors > 0
+            note = report.text() if report.captures else ""
+        except DatabaseBusy as exc:
+            log_event(logging.ERROR, "banco em uso por outra tarefa", exc, hint=BUSY_MESSAGE)
+            failed, note = True, "O banco estava em uso: a leitura fica para a próxima."
+        except Exception as exc:
+            log_event(logging.ERROR, "falha ao atualizar o banco", exc)
+            failed, note = True, f"O banco não foi atualizado: {exc}."
+        status = "partial" if failed and result.status == "ok" else result.status
+        return replace(result, status=status, message=f"{result.message} {note}".strip())
 
     def _daily_backup(self, result: RunResult) -> RunResult:
         """Uma vez por dia, se houver pasta escolhida. Falha aqui não desfaz a captura."""

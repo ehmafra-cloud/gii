@@ -36,7 +36,9 @@ def test_palette_matches_config_and_is_readable(theme):
         for behind in ("background", "surface"):
             low, high = sorted((luminance(colors[name]), luminance(colors[behind])))
             assert (high + 0.05) / (low + 0.05) >= 4.5, (name, behind)
-    assert plotly_template(theme).layout.font.color == colors["text"]
+    layout = plotly_template(theme).layout
+    assert layout.font.color == colors["text"]
+    assert layout.xaxis.automargin and layout.yaxis.automargin
 
 
 def test_first_run_does_not_stop_to_ask_for_an_email():

@@ -1,4 +1,4 @@
-"""T14, parte do relógio: só core/clock.py lê a hora do computador."""
+"""T14: só core/clock.py lê a hora do computador, e só data/db.py abre o banco."""
 
 import ast
 from pathlib import Path
@@ -56,3 +56,29 @@ def test_only_the_clock_module_reads_the_clock():
     for path in files:
         if path != PACKAGE / "core" / "clock.py":
             assert clock_reads(path.read_text("utf-8")) == [], path
+
+
+def database_opens(code: str) -> list[int]:
+    """Linhas que chamam duckdb.connect, com qualquer apelido."""
+    tree = ast.parse(code)
+    names, lines = {"duckdb"}, []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(a.asname for a in node.names if a.name == "duckdb" and a.asname)
+        if isinstance(node, ast.ImportFrom) and node.module == "duckdb":
+            lines += [node.lineno for a in node.names if a.name == "connect"]
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr == "connect":
+            if isinstance(node.value, ast.Name) and node.value.id in names:
+                lines.append(node.lineno)
+    return lines
+
+
+def test_only_the_database_module_opens_the_database():
+    assert database_opens("import duckdb as d\nd.connect()")
+    assert database_opens("from duckdb import connect")
+    allowed = PACKAGE / "data" / "db.py"
+    assert database_opens(allowed.read_text("utf-8"))
+    for path in sorted(PACKAGE.rglob("*.py")):
+        if path != allowed:
+            assert database_opens(path.read_text("utf-8")) == [], path

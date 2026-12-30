@@ -27,6 +27,11 @@ from gii.core.logs import start_logging, stop_logging
 from gii.sources.runner import QUOTA_SHARE
 
 pytestmark = pytest.mark.integration
+TESOURO = (
+    "Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;"
+    "PU Compra Manha;PU Venda Manha;PU Base Manha\n"
+    "Tesouro Prefixado;01/01/2029;04/01/2027;12,34;12,46;790,12;787,50;787,10\n"
+)
 SGS, FOCUS = "bcb_sgs", "bcb_focus"
 KEY = "chave-falsa-0123456789"
 ONE = {SGS: fake_connector(("a", "day"))}
@@ -279,7 +284,7 @@ def test_real_plans_run_from_the_command_line(root):
     accept(root, clock, SGS, FOCUS, "tesouro_direto", "nefin_factors")
     respx.get(host="api.bcb.gov.br").respond(json=[{"data": "01/01/2027", "valor": "1,0"}])
     respx.get(host="olinda.bcb.gov.br").respond(json={"value": []})
-    respx.get(host="www.tesourotransparente.gov.br").respond(text="Tipo Titulo;Data Base\n")
+    respx.get(host="www.tesourotransparente.gov.br").respond(text=TESOURO)
     respx.get(host="nefin.com.br").respond(text="Date,Rm_minus_Rf\n")
     result = make_runner(root, clock).update()
     assert result.status == "ok" and set(result.outcomes) == {"new"}

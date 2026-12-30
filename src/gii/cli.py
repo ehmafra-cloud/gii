@@ -17,7 +17,9 @@ from gii.core.errors import GiiError
 from gii.core.logs import Kind, log_event, recent_errors, start_logging, stop_logging
 from gii.core.paths import project_root, real_path
 from gii.core.redact import redact
+from gii.data import normalize as normalize_module
 from gii.data.backup import make_backup, purge_source, restore_backup
+from gii.data.db import BUSY_MESSAGE, DatabaseBusy
 from gii.data.runs import RunResult, locked_run
 from gii.data.state import State
 from gii.sources.registry import find_source
@@ -51,7 +53,8 @@ class _Commands(TyperGroup):
             raise
         except Exception as exc:
             log_event(logging.ERROR, f"falha no comando {ctx.invoked_subcommand or 'gii'}", exc)
-            typer.echo(f"ERRO: {redact(str(exc), secrets)}", err=True)
+            message = BUSY_MESSAGE if isinstance(exc, DatabaseBusy) else str(exc)
+            typer.echo(f"ERRO: {redact(message, secrets)}", err=True)
             if isinstance(exc, GiiError) and exc.hint:
                 typer.echo(f"O que fazer: {exc.hint}", err=True)
             typer.echo("Detalhes: gii logs --last-error", err=True)
@@ -211,6 +214,24 @@ def backup() -> None:
     _finish(result, "Backup concluído:")
 
 
+def _restore_and_rebuild(state: State, folder: Path) -> str:
+    copied = restore_backup(state, folder).text()
+    report = normalize_module.rebuild(state.root, load_config(state.root).sources)
+    return f"{copied}. {report.text()}"
+
+
+@app.command()
+def rebuild() -> None:
+    """Refaz o banco do zero, a partir das capturas guardadas."""
+    state = _open_state()
+
+    def action() -> RunResult:
+        report = normalize_module.rebuild(state.root, load_config(state.root).sources)
+        return RunResult("partial" if report.errors else "ok", message=report.text())
+
+    _finish(locked_run(state, "rebuild", action), "Banco refeito.")
+
+
 @app.command()
 def restore(pasta: Annotated[Path, typer.Argument(help="Pasta do backup.")]) -> None:
     """Traz um backup de volta para uma instalação ainda sem capturas."""
@@ -218,7 +239,7 @@ def restore(pasta: Annotated[Path, typer.Argument(help="Pasta do backup.")]) -> 
     result = locked_run(
         state,
         "restore",
-        lambda: RunResult("ok", message=restore_backup(state, real_path(pasta)).text()),
+        lambda: RunResult("ok", message=_restore_and_rebuild(state, real_path(pasta))),
     )
     _finish(result, "Restauração concluída:")
 
@@ -242,6 +263,7 @@ def purge(fonte: Annotated[str, typer.Argument(help="Nome da fonte, como bcb_sgs
 
     def action() -> RunResult:
         count = purge_source(state, source.id, typed, reason, folder)
+        normalize_module.forget_source(state.root, source.id)
         note = "" if folder else " Não há backup configurado: confira se existe outra cópia."
         return RunResult("ok", message=f"{count} captura(s) apagada(s).{note}")
 
