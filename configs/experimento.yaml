@@ -1,0 +1,13 @@
+# Experimento A0 (fase 2, etapa E9). O programa SÓ LÊ este arquivo.
+# Aprove os valores ANTES de registrar: mudar depois conta como nova tentativa.
+familia: momentum_br
+regra: null                                # escolha sua: rigida (t >= 3) ou moderada (DSR >= 0,95)
+dados: {fonte: nefin_factors, versao: ponderada_por_valor, inicio: 2001-01-02}
+a0: {vol_alvo: 0.12, janela_pregoes: 126, peso_maximo: 2.0}
+custos: {por_lado: 0.0020, giro_mensal_por_ponta: 0.40, aluguel_ao_ano: 0.02}   # premissas, sem fonte
+controles: [Rm_minus_Rf, SMB, HML, IML]    # sem WML: controlar momentum por momentum zeraria o teste
+desenvolvimento_ate: 2020-12-31            # de 2021 em diante fica oculto até a abertura
+newey_west_defasagens: 8
+t_para_abrir_periodo_reservado: 1.0
+limites: {t_rigida: 3.0, dsr: 0.95, t_robustez: 1.0, semanas_de_boletim: 8}
+acompanhamento: {semanas_minimas: 26, bloco_bootstrap: 8, sorteios: 5000, semente: 2027}

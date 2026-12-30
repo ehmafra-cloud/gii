@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gii"
+version = "0.0.1"
+description = "Global Investment Intelligence: dados rastreáveis, boletim semanal e carteira"
+requires-python = ">=3.12"
+dependencies = [
+  "pandas>=3.1", "numpy>=2.6", "duckdb>=2.0", "pydantic>=2.14", "pyyaml>=6.0",
+  "filelock>=4.7", "exchange-calendars>=4.13", "tzdata",
+  "httpx>=0.29", "tenacity>=9.2", "typer>=0.34", "rich>=15", "python-dotenv>=1.2",
+  "streamlit>=1.52", "plotly>=7.3", "jinja2>=3.1",
+  "scipy>=1.18", "statsmodels>=0.15",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=9.2", "pytest-cov>=7.1", "pytest-socket>=0.8",
+  "hypothesis>=6.179", "respx>=0.23", "ruff>=0.17",
+]
+
+# O comando "gii" é criado na etapa E0:
+# [project.scripts]
+# gii = "gii.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gii = ["data/*.sql", "report/templates/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "integration: captura, leitura, banco e comandos, sem rede",
+  "ui: telas, com AppTest",
+  "live: fontes reais; rodar com: python -m pytest -m live -o addopts=\"\"",
+]
+addopts = "-m 'not live' --allow-hosts=127.0.0.1,::1"
+
+[tool.coverage.run]
+source = ["gii"]
+
+[tool.coverage.report]
+fail_under = 80
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["docs"]          # o ruff também formata código dentro de Markdown
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DTZ"]

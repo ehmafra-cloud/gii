@@ -1,0 +1,18 @@
+# O app segue o tema do sistema. Para trocar: menu do Streamlit, Settings.
+[theme.dark]
+primaryColor = "#2EC4B6"
+backgroundColor = "#0E1A24"
+secondaryBackgroundColor = "#15242F"
+textColor = "#E8EEF2"
+
+[theme.light]
+primaryColor = "#0B7A70"
+backgroundColor = "#F7FAFB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#14212B"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "localhost"
