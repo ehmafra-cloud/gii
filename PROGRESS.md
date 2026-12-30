@@ -61,12 +61,12 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Testado com dados sintéticos:** os oito testes obrigatórios da E2, no Linux com Python 3.12.
 **Testado com amostras escritas à mão:** respostas mínimas simuladas da CVM.
 **Testado com amostras reais:** NÃO.
-**Testado ao vivo:** NÃO. A CVM real ainda não foi acessada pelo programa.
+**Testado ao vivo:** pelo usuário, em parte: o backup em `C:\Backup_GII` tem os mesmos 192 arquivos de `dados/brutos`. O total é compatível com a captura da CVM; falta a confirmação na tela.
 **Testado no navegador (Chrome, Linux):** aceite, atualização, backup automático e pelo botão, com um servidor local de mentira.
-**Testado no Windows:** NÃO.
-**NÃO testado:** Agendador de Tarefas e o comando que o cria; OneDrive e HD externo; tempo e tamanho reais dos arquivos da CVM. A reconstrução do banco depois de `restore` e `purge` entra na E3.
+**Testado no Windows:** pelo usuário. A primeira rodada deu VERMELHO: 136 passaram e 1 falhou, por um defeito real em gravações simultâneas. Corrigido; falta repetir.
+**NÃO testado:** Agendador de Tarefas (o usuário não quer agendar por enquanto); OneDrive e HD externo. A reconstrução do banco depois de `restore` e `purge` entra na E3.
 **Decisões e dúvidas:** ver docs/DECISOES.md
-**Pendências para o usuário:** aceitar os termos da CVM, escolher a pasta de backup e agendar a rotina.
+**Pendências para o usuário:** repetir `rodar_testes.bat`.
 **Como retomar:** conferir a primeira captura da CVM e o primeiro backup, fazer o merge e pedir a E3.
 
 ## Pendências do usuário

@@ -82,4 +82,5 @@ def test_state_accepts_many_writers(root):
         thread.start()
     for thread in threads:
         thread.join()
-    assert len(state.read("tentativas")) == 100
+    records = state.read("tentativas")
+    assert sorted(r["n"] for r in records) == sorted(list(range(25)) * 4)

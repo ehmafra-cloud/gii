@@ -13,7 +13,7 @@ from filelock import FileLock
 from gii.core.clock import to_local
 from gii.core.errors import GiiError
 from gii.core.logs import log_event
-from gii.core.paths import inside
+from gii.core.paths import inside, real_path
 from gii.data.state import State, moment
 from gii.data.vault import SIDECAR, read_capture
 
@@ -49,8 +49,8 @@ def backup_folder(root: Path, configured: str) -> Path:
             f"a pasta de backup precisa do caminho completo: {configured}",
             "Exemplo: D:\\Backup_GII",
         )
-    folder = folder.resolve()
-    if folder.is_relative_to(root.resolve()):
+    folder = real_path(folder)
+    if folder.is_relative_to(real_path(root)):
         raise GiiError(
             "a pasta de backup está dentro da pasta do GII",
             "Escolha um HD externo ou uma pasta do OneDrive: se o GII se perder, a cópia fica.",

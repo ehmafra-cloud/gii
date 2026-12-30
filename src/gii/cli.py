@@ -15,7 +15,7 @@ from gii.core.config import load_config, load_env
 from gii.core.diagnostics import code_version, describe_error, write_diagnostic
 from gii.core.errors import GiiError
 from gii.core.logs import Kind, log_event, recent_errors, start_logging, stop_logging
-from gii.core.paths import project_root
+from gii.core.paths import project_root, real_path
 from gii.core.redact import redact
 from gii.data.backup import make_backup, purge_source, restore_backup
 from gii.data.runs import RunResult, locked_run
@@ -218,7 +218,7 @@ def restore(pasta: Annotated[Path, typer.Argument(help="Pasta do backup.")]) -> 
     result = locked_run(
         state,
         "restore",
-        lambda: RunResult("ok", message=restore_backup(state, pasta.resolve()).text()),
+        lambda: RunResult("ok", message=restore_backup(state, real_path(pasta)).text()),
     )
     _finish(result, "Restauração concluída:")
 

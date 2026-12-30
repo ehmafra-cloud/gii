@@ -28,4 +28,7 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-30 | E2 | Falha no backup automático marca a atualização como "com falhas", sem desfazer a captura | proposta |
 | 2026-12-30 | E2 | `gii restore` junta os registros do backup com os que já existem aqui, para nenhum aceite se perder | proposta |
 | 2026-12-30 | E2 | O expurgo só vale para fonte aceita com "Só enquanto a licença durar" e encerra o aceite: a fonte volta a Pendente, senão seria baixada de novo no dia seguinte | proposta |
+| 2026-12-30 | E2 | Backup em `C:\Backup_GII`, no mesmo disco do GII. Não protege contra defeito ou perda do disco; sugerida uma cópia mensal em pen drive | aprovada |
+| 2026-12-30 | E2 | Atualização automática **desligada** por enquanto: o usuário clica em Atualizar agora | aprovada |
+| 2026-12-30 | E2 | Caminhos passam por `real_path()`: no Windows, `resolve()` pode devolver o prefixo `\\?\` durante uma gravação simultânea | resolvida |
 | 2026-12-30 | E2 | CDA: "últimos três meses" são os três já encerrados, porque o mês em curso não existe na fonte | proposta |
