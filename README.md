@@ -2,7 +2,7 @@
 
 Programa local e pessoal que guarda **o que se sabia em cada data**, resume a semana num boletim e mostra os riscos da sua carteira.
 
-> **Estado:** etapa E2. O GII captura e guarda dados do Banco Central, do Tesouro, do NEFIN e da CVM, depois do seu aceite, e faz backup. **Ainda não mostra os valores** (E3). O andamento está em `PROGRESS.md`.
+> **Estado:** etapa E3. O GII captura, guarda e copia os dados, e mostra no **Explorador** as séries do Banco Central, do Focus e do Tesouro. O boletim semanal vem na E4. O andamento está em `PROGRESS.md`.
 
 ## Preparar o ambiente (Windows)
 
@@ -42,6 +42,7 @@ Rode com `.venv\Scripts\gii <comando>`:
 | `gii terms ack <fonte>` | Registra o seu aceite dos termos |
 | `gii update` | Captura o que está na hora, de todas as fontes liberadas |
 | `gii fetch <fonte>` | Captura uma fonte agora, sem olhar a periodicidade |
+| `gii rebuild` | Refaz o banco a partir das capturas guardadas |
 | `gii backup` | Copia seus dados para a pasta de backup |
 | `gii restore <pasta>` | Traz um backup de volta, só numa instalação sem capturas |
 | `gii purge <fonte>` | Apaga os dados de uma fonte, aqui e no backup, quando a licença termina |

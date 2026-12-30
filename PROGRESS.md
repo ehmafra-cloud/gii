@@ -8,8 +8,8 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 |---|---|---|---|
 | 1 | E0 | Fundação | na `main`; o CI ainda não rodou |
 | 1 | E1 | Cofre, termos e primeiras capturas | na `main`, com captura real; o CI ainda não rodou |
-| 1 | E2 | Rotina diária, CVM e backup | parcial: faltam o CI e o aceite no Windows |
-| 1 | E3 | Banco e Explorador | não iniciada |
+| 1 | E2 | Rotina diária, CVM e backup | na `main`; o CI ainda não rodou |
+| 1 | E3 | Banco e Explorador | parcial: faltam o CI e o aceite no Windows |
 | 1 | E4 | Boletim semanal | não iniciada |
 | 1 | E5 | Preços | não iniciada |
 | 1 | E6 | Carteira | não iniciada |
@@ -56,18 +56,32 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Como retomar:** seguir para a E2.
 
 ## E2: Rotina diária, CVM e backup (30/12/2026)
-**Status:** parcial. O código está completo; faltam o CI e o aceite do usuário.
+**Status:** concluída, com merge antes do CI por decisão do usuário.
 **Implementado:** captura da CVM (informe diário e cadastro; DFP, ITR e CDA desligados por padrão), `gii backup`, `gii restore` e `gii purge`, backup diário automático, limite de disco, faixa de avisos em todas as telas, passo a passo do Agendador no `README.md`.
 **Testado com dados sintéticos:** os oito testes obrigatórios da E2, no Linux com Python 3.12.
 **Testado com amostras escritas à mão:** respostas mínimas simuladas da CVM.
 **Testado com amostras reais:** NÃO.
 **Testado ao vivo:** pelo usuário, em parte: o backup em `C:\Backup_GII` tem os mesmos 192 arquivos de `dados/brutos`. O total é compatível com a captura da CVM; falta a confirmação na tela.
 **Testado no navegador (Chrome, Linux):** aceite, atualização, backup automático e pelo botão, com um servidor local de mentira.
-**Testado no Windows:** pelo usuário. A primeira rodada deu VERMELHO: 136 passaram e 1 falhou, por um defeito real em gravações simultâneas. Corrigido; falta repetir.
+**Testado no Windows:** pelo usuário. A primeira rodada deu VERMELHO: 136 passaram e 1 falhou, por um defeito real em gravações simultâneas. Corrigido: `rodar_testes.bat` verde (142 testes) e o teste que falhou passou em 20 repetições.
 **NÃO testado:** Agendador de Tarefas (o usuário não quer agendar por enquanto); OneDrive e HD externo. A reconstrução do banco depois de `restore` e `purge` entra na E3.
 **Decisões e dúvidas:** ver docs/DECISOES.md
-**Pendências para o usuário:** repetir `rodar_testes.bat`.
-**Como retomar:** conferir a primeira captura da CVM e o primeiro backup, fazer o merge e pedir a E3.
+**Pendências para o usuário:** confirmar na tela se as fontes da CVM estão "Em dia".
+**Como retomar:** seguir para a E3.
+
+## E3: Banco e Explorador (30/12/2026)
+**Status:** parcial. O código está completo; faltam o CI e o aceite do usuário.
+**Implementado:** banco DuckDB derivado dos brutos, leitura de SGS, Focus e Tesouro, viagem no tempo, avisos de qualidade, `gii rebuild`, banco atualizado pela rotina, por `restore` e por `purge`, tela Explorador.
+**Testado com dados sintéticos:** T1 a T5, T7 a T9, T11, T14 e os sete testes da etapa, no Linux com Python 3.12. T1, T2, T4, T5 e T7 são testes de propriedade contra uma segunda implementação em Python puro. Arquivo do Tesouro com 250 mil linhas: primeira leitura em 4 s, segunda em 2 s.
+**Testado com amostras escritas à mão:** respostas no formato das três fontes.
+**Testado com amostras reais:** NÃO.
+**Testado ao vivo:** NÃO. Os leitores ainda não viram os arquivos reais do usuário.
+**Testado no navegador (Chrome, Linux):** Explorador nos dois temas, com viagem no tempo; abriu em cerca de 1 segundo com dados de exemplo.
+**Testado no Windows:** NÃO.
+**NÃO testado:** arquivos reais, Windows, reconstrução com um ano de capturas.
+**Decisões e dúvidas:** ver docs/DECISOES.md
+**Pendências para o usuário:** montar o banco, conferir a meta Selic com o site do Banco Central e seguir o roteiro de aceite.
+**Como retomar:** corrigir o que os arquivos reais mostrarem, fazer o merge e pedir a E4.
 
 ## Pendências do usuário
 Ver a seção 14 da especificação.
