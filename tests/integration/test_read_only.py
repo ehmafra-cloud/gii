@@ -24,7 +24,13 @@ def snapshot(root: Path) -> dict[str, str]:
 
 def test_commands_and_screens_do_not_change_the_repository(root):
     before = snapshot(root), snapshot(REPO)
-    for command in (["version"], ["diagnose"], ["logs", "--last-error"]):
+    for command in (
+        ["version"],
+        ["diagnose"],
+        ["logs", "--last-error"],
+        ["terms", "list"],
+        ["update"],
+    ):
         assert CliRunner().invoke(app, command).exit_code == 0
     screen = AppTest.from_file(str(REPO / "src/gii/ui/app.py"), default_timeout=30).run()
     screen.switch_page("views/ajuda.py").run()
@@ -32,4 +38,4 @@ def test_commands_and_screens_do_not_change_the_repository(root):
     assert not screen.exception
     assert (snapshot(root), snapshot(REPO)) == before
     created = {path.name for path in root.iterdir()} - {"configs", "docs", "src", "pyproject.toml"}
-    assert created == {"logs"}
+    assert created == {"logs", "dados"}

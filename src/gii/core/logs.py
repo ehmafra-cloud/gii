@@ -123,7 +123,7 @@ def start_logging(
     base = f"{today:%Y-%m-%d}_{kind}_{os.getpid()}"
     handlers = []
     for suffix, formatter in ((".log", TextFormatter), (".jsonl", JsonFormatter)):
-        handler = logging.FileHandler(folder / f"{base}{suffix}", encoding="utf-8")
+        handler = logging.FileHandler(folder / f"{base}{suffix}", encoding="utf-8", delay=True)
         handler.setFormatter(formatter(clock, run_id, secrets))
         handler.addFilter(_relevant)
         handlers.append(handler)

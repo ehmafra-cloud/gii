@@ -37,6 +37,7 @@ markers = [
   "ui: telas, com AppTest",
   "live: fontes reais; rodar com: python -m pytest -m live -o addopts=\"\"",
 ]
+pythonpath = ["tests"]
 addopts = "-m 'not live' --allow-hosts=127.0.0.1,::1"
 
 [tool.coverage.run]
