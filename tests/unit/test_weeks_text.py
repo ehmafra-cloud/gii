@@ -30,7 +30,8 @@ def test_closed_and_lost_weeks():
 
 
 @pytest.mark.parametrize(
-    ("value", "text"), [(1234.5, "1.234,50"), (0.054266, "0,054266"), (0.05, "0,05"), (-3, "-3,00"), (0, "0,00")]
+    ("value", "text"),
+    [(1234.5, "1.234,50"), (0.054266, "0,054266"), (0.05, "0,05"), (-3, "-3,00"), (0, "0,00")],
 )
 def test_numbers(value, text):
     assert number(value) == text
