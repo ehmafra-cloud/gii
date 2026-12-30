@@ -56,6 +56,56 @@ def list_revised(con, series_id: str, known_at: datetime) -> pd.DataFrame:
     return con.execute(query, {"id": series_id, "known_at": to_db(known_at)}).df()
 
 
+def revised_between(con, before: datetime, after: datetime) -> pd.DataFrame:
+    """Períodos já conhecidos em `before` cujo valor conhecido em `after` é outro."""
+    query = """
+        WITH known AS (
+          SELECT series_id, valid_start, valid_end,
+                 arg_max(value, available_at) FILTER (available_at <= $before) AS old_value,
+                 arg_max(value, available_at) AS new_value,
+                 arg_max(capture_id, available_at) AS capture_id
+          FROM observations WHERE available_at <= $after
+          GROUP BY series_id, valid_start, valid_end
+        )
+        SELECT k.*, s.source_id, s.name, s.unit FROM known k JOIN series s USING (series_id)
+        WHERE old_value IS NOT NULL AND old_value <> new_value
+        ORDER BY valid_start DESC, series_id
+    """
+    return con.execute(query, {"before": to_db(before), "after": to_db(after)}).df()
+
+
+def latest_by_prefix(con, prefix: str, suffix: str, known_at: datetime) -> pd.DataFrame:
+    """Valor atual, em `known_at`, de cada série cujo código começa e termina assim."""
+    query = """
+        SELECT series_id, valid_start, valid_end, value, capture_id FROM (
+          SELECT * FROM observations
+          WHERE starts_with(series_id, $prefix) AND ends_with(series_id, $suffix)
+            AND available_at <= $known_at AND valid_start <= $today
+          QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY series_id, valid_start, valid_end ORDER BY available_at DESC) = 1
+        )
+        QUALIFY ROW_NUMBER() OVER (
+          PARTITION BY series_id ORDER BY valid_start DESC, valid_end DESC) = 1
+        ORDER BY series_id
+    """
+    values = {
+        "prefix": prefix,
+        "suffix": suffix,
+        "known_at": to_db(known_at),
+        "today": to_local(known_at).date(),
+    }
+    return con.execute(query, values).df()
+
+
+def unread_captures(con, known_at: datetime) -> dict[str, int]:
+    """Capturas que não puderam ser lidas, por fonte."""
+    query = """
+        SELECT source_id, count(*) FROM captures
+        WHERE error IS NOT NULL AND captured_at <= $known_at GROUP BY 1 ORDER BY 1
+    """
+    return dict(con.execute(query, {"known_at": to_db(known_at)}).fetchall())
+
+
 def list_series(con) -> pd.DataFrame:
     query = "SELECT series_id, source_id, name, unit, frequency FROM series ORDER BY name"
     return con.execute(query).df()

@@ -200,7 +200,11 @@ def used_bytes(root: Path) -> int:
 
 def _files(folder: Path) -> list[Path]:
     """Arquivos a copiar. O metadado vem por último: sem ele, a captura não conta."""
-    found = [p for p in folder.rglob("*") if p.is_file() and not p.name.endswith(SKIPPED)]
+    found = [
+        p
+        for p in folder.rglob("*")
+        if p.is_file() and not any(part.endswith(SKIPPED) for part in p.relative_to(folder).parts)
+    ]
     return sorted(found, key=lambda p: (p.name.endswith(SIDECAR), p.as_posix()))
 
 

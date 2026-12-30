@@ -22,6 +22,7 @@ from gii.data.backup import make_backup, purge_source, restore_backup
 from gii.data.db import BUSY_MESSAGE, DatabaseBusy
 from gii.data.runs import RunResult, locked_run
 from gii.data.state import State
+from gii.report.bulletin import publish_pending, republish
 from gii.sources.registry import find_source
 from gii.sources.runner import Runner
 from gii.sources.terms import (
@@ -268,6 +269,25 @@ def purge(fonte: Annotated[str, typer.Argument(help="Nome da fonte, como bcb_sgs
         return RunResult("ok", message=f"{count} captura(s) apagada(s).{note}")
 
     _finish(locked_run(state, "purge", action), "Expurgo concluído:")
+
+
+@app.command()
+def bulletin(
+    again: Annotated[
+        str, typer.Option("--republish", help="Semana a publicar de novo, como 2027-S03.")
+    ] = "",
+) -> None:
+    """Gera os boletins que faltam, ou uma nova edição de um deles."""
+    state = _open_state()
+    config = load_config(state.root)
+
+    def action() -> RunResult:
+        if again:
+            return RunResult("ok", message=f"publicado {republish(state, config, again)}")
+        done = publish_pending(state, config)
+        return RunResult("ok", message=f"publicado {', '.join(done)}" if done else "nada a gerar")
+
+    _finish(locked_run(state, "bulletin", action), "Boletim:")
 
 
 if __name__ == "__main__":

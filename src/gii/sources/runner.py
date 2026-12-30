@@ -20,6 +20,7 @@ from gii.data.normalize import normalize
 from gii.data.runs import RunResult, locked_run
 from gii.data.state import State, after_purges, moment
 from gii.data.vault import save_capture
+from gii.report.bulletin import publish_pending
 from gii.sources.base import Connector, FetchTask
 from gii.sources.http import Downloader, InvalidContent, check_content, new_client
 from gii.sources.registry import CONNECTORS, find_source
@@ -80,6 +81,7 @@ class Runner:
         self.clock = clock
         self._client = client
         self._used = 0
+        self._database_ok = False
         self._connectors = CONNECTORS if connectors is None else connectors
 
     def update(self) -> RunResult:
@@ -115,14 +117,16 @@ class Runner:
     def _execute(self, kind: str, sources: list[ActiveSource], only_due: bool) -> RunResult:
         def action() -> RunResult:
             result = self._read_into_database(self._capture(sources, only_due))
-            return self._daily_backup(result) if kind == "update" else result
+            return self._daily_backup(self._bulletins(result)) if kind == "update" else result
 
         return locked_run(self.state, kind, action)
 
     def _read_into_database(self, result: RunResult) -> RunResult:
         """Os brutos já estão guardados: falha aqui não perde nada."""
+        self._database_ok = False
         try:
             report = normalize(self.root, self.config.sources, self._connectors)
+            self._database_ok = True
             failed = report.errors > 0
             note = report.text() if report.captures else ""
         except DatabaseBusy as exc:
@@ -133,6 +137,20 @@ class Runner:
             failed, note = True, f"O banco não foi atualizado: {exc}."
         status = "partial" if failed and result.status == "ok" else result.status
         return replace(result, status=status, message=f"{result.message} {note}".strip())
+
+    def _bulletins(self, result: RunResult) -> RunResult:
+        """Semanas encerradas que ainda não têm boletim. Banco desatualizado não vira boletim."""
+        if not self._database_ok:
+            return result
+        try:
+            done = publish_pending(self.state, self.config)
+        except Exception as exc:
+            log_event(logging.ERROR, "falha ao gerar o boletim", exc)
+            status = "partial" if result.status == "ok" else result.status
+            note = f"O boletim NÃO foi gerado: {exc}."
+            return replace(result, status=status, message=f"{result.message} {note}".strip())
+        note = f"Boletim publicado: {', '.join(done)}." if done else ""
+        return replace(result, message=f"{result.message} {note}".strip())
 
     def _daily_backup(self, result: RunResult) -> RunResult:
         """Uma vez por dia, se houver pasta escolhida. Falha aqui não desfaz a captura."""
