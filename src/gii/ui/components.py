@@ -1,21 +1,28 @@
 """Componentes comuns das telas (seção 7.2).
 
-`trace_panel` e `time_travel_bar` entram nas etapas que criam os dados que eles mostram.
+`time_travel_bar` entra na E3, junto com os dados que ela percorre.
 """
 
+import json
 import logging
 import traceback
 from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from gii.core.clock import Clock
-from gii.core.config import load_env
+from gii.core.clock import Clock, to_local
+from gii.core.config import ActiveSource, Config, EnvSettings, load_config, load_env
 from gii.core.errors import ConfigError, GiiError
 from gii.core.logs import log_event, start_logging
 from gii.core.paths import project_root
 from gii.core.redact import redact
+from gii.data.state import State
+from gii.data.vault import find_capture, read_capture
 
 Status = Literal["pendente", "concluido", "atencao", "erro", "informacao"]
 
@@ -26,6 +33,31 @@ _STATUS = {
     "erro": ("Erro", ":material/error:", "red"),
     "informacao": ("Informação", ":material/info:", "blue"),
 }
+
+
+@dataclass(frozen=True)
+class Context:
+    root: Path
+    config: Config
+    env: EnvSettings
+    state: State
+    clock: Clock
+
+    def when(self, instant: datetime | None) -> str:
+        """Data e hora no fuso escolhido em configs/app.yaml."""
+        if instant is None:
+            return "nunca"
+        zone = ZoneInfo(self.config.app.interface.fuso)
+        return f"{to_local(instant, zone):%d/%m/%Y %H:%M}"
+
+
+def open_context() -> Context:
+    """O que as telas usam: configuração, chaves e registros."""
+    root, clock = project_root(), Clock()
+    env = load_env(root)
+    session = start_logging(root, "interface", clock, env.secrets)
+    state = State(root, clock, session.run_id, env.secrets)
+    return Context(root, load_config(root), env, state, clock)
 
 
 def kpi_card(titulo: str, valor: str, variacao: str | None = None, ajuda: str = "") -> None:
@@ -46,6 +78,27 @@ def explain_box(o_que: str, metodo: str, dados: str, limites: str) -> None:
             f"**O que é:** {o_que}\n\n**Método:** {metodo}\n\n"
             f"**Dados:** {dados}\n\n**Limites:** {limites}"
         )
+
+
+def trace_panel(context: Context, source: ActiveSource, capture_id: str) -> None:
+    """De onde veio um dado: fonte, captura, código SHA-256 e o arquivo original."""
+    sidecar = find_capture(context.root, capture_id)
+    meta = json.loads(sidecar.read_text("utf-8"))
+    captured = context.when(datetime.fromisoformat(meta["captured_at"]))
+    st.markdown(
+        f"**Recurso:** `{meta['resource']}`\n\n**Capturado em:** {captured}\n\n"
+        f"**Tamanho:** {meta['bytes'] / 1024:.1f} KB\n\n**SHA-256:** `{meta['sha256']}`\n\n"
+        "**Publicado em:** a fonte não informa nesta captura"
+    )
+    st.caption(source.atribuicao)
+    extension = meta["file"].removesuffix(".gz").rpartition(".")[2]
+    st.download_button(
+        "Baixar o bruto",
+        lambda: read_capture(sidecar)[1],  # só abre o arquivo, que pode ser grande, ao clicar
+        file_name=f"{source.id}_{meta['resource']}.{extension}",
+        icon=":material/download:",
+        key=f"bruto_{capture_id}",
+    )
 
 
 def empty_state(mensagem: str, acao: str) -> None:

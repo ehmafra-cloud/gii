@@ -1,0 +1,115 @@
+"""Tela Fontes e termos: catálogo, estado de cada fonte e o aceite, que é sempre do usuário."""
+
+import streamlit as st
+
+from gii.core.config import ActiveSource
+from gii.data.state import moment
+from gii.sources.registry import has_connector
+from gii.sources.terms import (
+    REASONS,
+    SourceStatus,
+    acknowledge,
+    latest_acks,
+    questions_for,
+    source_status,
+)
+from gii.ui.components import Context, explain_box, open_context, run_view, status_badge
+
+BADGES = {
+    SourceStatus.BLOCKED: "erro",
+    SourceStatus.OFF: "informacao",
+    SourceStatus.PENDING: "pendente",
+    SourceStatus.FORBIDDEN: "erro",
+    SourceStatus.MISSING_KEY: "atencao",
+    SourceStatus.MANUAL: "informacao",
+    SourceStatus.RELEASED: "concluido",
+}
+
+
+def show_source(context: Context, source: ActiveSource, ack: dict | None) -> None:
+    status = source_status(source, ack, context.env)
+    with st.container(border=True):
+        name, badge = st.columns([5, 2], vertical_alignment="center")
+        name.markdown(f"**{source.nome}**")
+        with badge:
+            status_badge(BADGES[status], str(status))
+        st.markdown(f"{source.dados}. Espaço: {source.tamanho}.")
+        st.caption(f"{REASONS[status]} {source.atribuicao}")
+        if ack:
+            st.caption(f"Último aceite: {context.when(moment(ack))}")
+        with st.expander("Ler os termos e responder", icon=":material/gavel:"):
+            st.markdown(f"1. Abra e leia: [{source.termos_url}]({source.termos_url})")
+            st.markdown(
+                f"2. O que lemos nessa página, por resumo automático e sem revisão jurídica: "
+                f"*{source.leitura_dos_termos}*"
+            )
+            st.markdown("3. Responda pelo que **você** entendeu:")
+            answer_form(context, source)
+
+
+def answer_form(context: Context, source: ActiveSource) -> None:
+    with st.form(f"termos_{source.id}", border=False):
+        answers = {
+            name: st.radio(
+                question,
+                list(options),
+                format_func=options.get,
+                index=None,  # nenhuma resposta vem marcada
+                horizontal=True,
+                key=f"{source.id}_{name}",
+            )
+            for name, (question, options) in questions_for(source).items()
+        }
+        confirmed = st.form_submit_button("Li os termos e confirmo", icon=":material/check:")
+    if not confirmed:
+        return
+    if None in answers.values():
+        st.warning("Responda a todas as perguntas antes de confirmar.", icon=":material/warning:")
+        return
+    entry = acknowledge(context.state, source, answers)
+    status = source_status(source, entry, context.env)
+    st.session_state["aceite_gravado"] = f"{source.nome}: aceite gravado. Estado: {status}."
+    st.rerun()
+
+
+def render() -> None:
+    context = open_context()
+    st.title("Fontes e termos")
+    st.markdown("Nada é baixado de uma fonte antes de você ler os termos dela e responder.")
+    if message := st.session_state.pop("aceite_gravado", None):
+        st.success(message, icon=":material/check_circle:")
+    for problem in context.env.problems:
+        st.warning(problem, icon=":material/warning:")
+
+    acks = latest_acks(context.state.read("termos"))
+    sources = context.config.sources.fontes
+    st.header("Disponíveis agora")
+    for source in sources:
+        if has_connector(source):
+            show_source(context, source, acks.get(source.id))
+
+    st.header("Próximas etapas")
+    st.dataframe(
+        [
+            {"Fonte": s.nome, "Dados": s.dados, "Captura a partir da": s.captura_na_etapa}
+            for s in sources
+            if s.situacao != "bloqueada" and not has_connector(s)
+        ],
+        hide_index=True,
+    )
+
+    st.header("Bloqueadas")
+    for source in sources:
+        if source.situacao == "bloqueada":
+            st.markdown(f"**{source.nome}.** {source.motivo}. [Termos]({source.termos_url})")
+
+    explain_box(
+        "O catálogo de fontes e o que cada uma pode fazer no seu computador.",
+        "O estado é calculado a partir das suas respostas. Vale sempre a última.",
+        "O catálogo em configs/fontes.yaml e os seus aceites em dados/estado/termos.jsonl.",
+        "O resumo dos termos foi feito por leitura automática e não é parecer jurídico. "
+        "Se a página mudar o texto sem mudar de endereço, o GII não percebe.",
+    )
+
+
+run_view("Fontes e termos", render)
