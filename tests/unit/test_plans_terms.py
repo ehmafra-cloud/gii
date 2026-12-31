@@ -39,6 +39,8 @@ def test_sgs_plan(root):
     tasks = {t.resource: t for t in plan(root, "bcb_sgs", 2027, 1, 4, 12)}
     assert len(tasks) == 4 * len(load_config(root).sources.ativas[0].series)
     assert tasks["sgs_433_2000_2009"].every == "quarter"
+    assert tasks["sgs_433_2000_2009"].may_be_missing  # a série pode ter começado depois
+    assert not tasks["sgs_433_recente"].may_be_missing
     task = tasks["sgs_433_2020_2029"]
     assert task.every == "month"
     assert full_url(task) == (

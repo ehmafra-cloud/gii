@@ -73,7 +73,9 @@ class SgsConnector:
             tasks.append(self._task(series.codigo, f"{name}_recente", recent, today, "day"))
             for first, last, begin, end in sgs_windows(self._source.inicio_carga, today):
                 every = "month" if last >= today.year else "quarter"  # década antiga muda pouco
-                tasks.append(self._task(series.codigo, f"{name}_{first}_{last}", begin, end, every))
+                older = last < today.year  # série que começou depois dá 404 nas décadas antigas
+                resource = f"{name}_{first}_{last}"
+                tasks.append(self._task(series.codigo, resource, begin, end, every, older))
         return tasks
 
     def parse(self, meta: dict, content: bytes) -> ParsedCapture:
@@ -110,11 +112,20 @@ class SgsConnector:
         covers = tuple(br_day(query_value(meta["url"], n)) for n in ("dataInicial", "dataFinal"))
         return ParsedCapture(series_id, covers, described, observations)
 
-    def _task(self, code: int, resource: str, begin: date, end: date, every: str) -> FetchTask:
+    def _task(
+        self,
+        code: int,
+        resource: str,
+        begin: date,
+        end: date,
+        every: str,
+        may_be_missing: bool = False,
+    ) -> FetchTask:
         return FetchTask(
             source_id=self.source_id,
             resource=resource,
             ext="json",
+            may_be_missing=may_be_missing,
             url=self._source.acesso.partition("?")[0].replace("{codigo}", str(code)),
             params={
                 "formato": "json",

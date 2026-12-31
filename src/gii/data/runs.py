@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from filelock import FileLock, Timeout
 
@@ -23,15 +24,31 @@ class RunResult:
         return {"ok": 0, "busy": 3}.get(self.status, 1)
 
 
+def _lock(root: Path) -> FileLock:
+    return FileLock(str(inside(root, "dados/estado/update.lock")))
+
+
+def is_working(root: Path) -> bool:
+    """Há atualização, cópia ou cálculo em andamento? A trava some se o processo morrer."""
+    lock = _lock(root)
+    if not Path(lock.lock_file).exists():
+        return False
+    try:
+        with lock.acquire(timeout=0):
+            return False
+    except Timeout:
+        return True
+
+
 def locked_run(state: State, kind: str, action: Callable[[], RunResult]) -> RunResult:
     """Captura, backup, restauração e expurgo usam a mesma trava: nunca rodam juntos."""
     version = code_version(state.root)
     state.append("execucoes", {"event": "start", "kind": kind, "code_version": version})
     result = RunResult("failed", message="interrompida antes do fim")
-    lock = FileLock(str(inside(state.root, "dados/estado/update.lock")))
+    lock = _lock(state.root)
     try:
         try:
-            lock.acquire(timeout=0)
+            lock.acquire(timeout=1)  # a tela segura a trava por um instante
         except Timeout:
             result = RunResult("busy", message="Já existe uma atualização em andamento.")
             log_event(logging.WARNING, "atualização já em andamento")
