@@ -9,7 +9,7 @@ import pytest
 from fixtures import at
 from stocks import cnpj_of, raw_prices, statements
 
-from gii.companies.features import YEAR, Companies, Cross
+from gii.companies.features import YEAR, Companies, Cross, _own_reports
 from gii.companies.link import Links, Shares, market_value
 from gii.companies.ttm import Balances, add_history, twelve_months
 from gii.core.config import load_config
@@ -369,3 +369,16 @@ def test_live_record_starts_at_the_rule_and_resets_when_it_changes(root):
 
 def test_year_of_history_is_required(cross):
     assert len(cross.universe(YEAR - 1)) == 0 and len(cross.universe(YEAR + 5)) > 40
+
+
+def test_fund_report_ignores_a_borrowed_isin_and_a_wrong_scale():
+    """Aconteceu com TRXF11 (outro fundo informou o ISIN dele) e com PATL11 (cota na escala errada)."""
+    rows = [
+        ("1", "2026-09-01", 1, 96.0, 350_000),
+        ("2", "2026-10-01", 1, 0.75, 40),
+        ("1", "2026-10-01", 1, 95.0, 350_000),
+        ("1", "2026-11-01", 1, 0.67, 350_000),
+    ]
+    table = pd.DataFrame(rows, columns=["cnpj", "ref_date", "version", "book_quota", "holders"])
+    found = _own_reports(table, price=45.0)
+    assert found["book_quota"].tolist() == [96.0, 95.0]

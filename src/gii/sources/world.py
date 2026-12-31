@@ -222,6 +222,8 @@ class PinkSheetConnector(_World):
 
 
 class NewYorkFedConnector(_World):
+    parser_version = 2  # datas dos gargalos em texto
+
     def plan(self, now: datetime, since: int) -> list[FetchTask]:
         return [
             self._task("premio_de_prazo", "xls", self._url, "month"),
@@ -245,7 +247,7 @@ class NewYorkFedConnector(_World):
             return self._months(dated_sheet(sheet_rows(content), wanted, "Date"))
         values = {}
         for row in sheet_rows(content, "Monthly"):
-            day = day_of(row[0]) if row else None
+            day = (day_of(row[0]) or _text_day(text_of(row[0]))) if row else None
             number = number_of(row[1]) if len(row) > 1 else None
             if day and number is not None:
                 values[f"{day:%Y-%m-01}"] = number

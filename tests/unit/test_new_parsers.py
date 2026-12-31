@@ -121,6 +121,9 @@ def test_new_york_fed_files(root):
     supply = [["GSCPI"], *([m, n / 100] for n, m in enumerate(months))]
     found = values(parse(root, "fed_ny", "gargalos", xlsx(supply, "GSCPI Monthly Data")))
     assert len(found) == 120
+    as_text = [["Date", "GSCPI"], ["", ""], *([f"{m:%d-%b-%Y}", 0.5] for m in months)]
+    found = values(parse(root, "fed_ny", "gargalos", xlsx(as_text, "GSCPI Monthly Data")))
+    assert len(found) == 120  # o arquivo de verdade traz a data como texto
     with pytest.raises(ValueError, match="sem a série"):
         parse(root, "fed_ny", "gargalos", xlsx(supply[:20], "GSCPI Monthly Data"))
 

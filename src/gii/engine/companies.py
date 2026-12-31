@@ -54,6 +54,8 @@ def load_companies(con, study: Study) -> CompanyData:
         found.shares = Shares(shares)
     companies = asof_table(con, "companies", known)
     if len(companies):
+        texts = ["cnpj", "name", "trade_name", "sector", "issuer_status"]
+        companies[texts] = companies[texts].fillna("")  # vazio vem do banco como número (NaN)
         found.sectors = {r.cnpj: _sector(r.sector) for r in companies.itertuples() if r.sector}
         found.names = {r.cnpj: r.trade_name or r.name for r in companies.itertuples()}
         for r in companies.itertuples():
@@ -82,7 +84,7 @@ def load_companies(con, study: Study) -> CompanyData:
 
 
 def _sector(text: str) -> str:
-    return re.sub(r"^Emp\. Adm\. Part\. ?-? ?", "", text or "").strip()
+    return re.sub(r"^Emp\. Adm\. Part\. ?-? ?", "", text).strip()
 
 
 # ------------------------------------------------------------------------- estratégias

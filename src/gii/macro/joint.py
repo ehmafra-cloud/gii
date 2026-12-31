@@ -109,7 +109,10 @@ class JointModel:
         last = complete.index[-1]
         block = table[complete.index[0] : last]
         block = block.interpolate(limit=2, limit_area="inside")  # um mês sem dado no meio
-        if block.isna().any().any() or len(table[last:]) - 1 > MAX_EDGE:
+        holes = block.index[block.isna().any(axis=1)]
+        if len(holes):  # buraco maior no passado: vale só o trecho depois dele
+            block = block[block.index > holes[-1]]
+        if len(block) < MIN_MONTHS or len(table[last:]) - 1 > MAX_EDGE:
             return None
         inside = (block.index >= PANDEMIC[0]) & (block.index <= PANDEMIC[1])
         weights = np.where(inside, PANDEMIC_WEIGHT, 1.0)

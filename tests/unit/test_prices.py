@@ -17,6 +17,7 @@ from gii.prices.bdr import RATIOS, bdr_ratio
 from gii.prices.cache import cache_folder, cached_years, clear, load_options, refresh
 from gii.prices.events import split_factor
 from gii.prices.market import build_market, ex_flags, kind_of, load_market
+from gii.prices.stooq import same_company
 from gii.sources.price_files import find_files
 
 KNOWN = datetime(2026, 12, 31, 16, tzinfo=UTC)
@@ -120,6 +121,12 @@ def test_kinds_and_marks():
     )
 
 
+def test_troubled_companies_and_2019_etfs_stay_in_the_history():
+    """Sem estes códigos, a queda da OGX e da Azul sumiria, e a bolsa teria um buraco em 2019."""
+    assert all(kind_of(code, "ON  NM") == "acao" for code in ("05", "06", "07", "08", "58"))
+    assert kind_of("02", "CI") == "etf" and kind_of("14", "TPR NM") == ""
+
+
 def with_event(factor: float, spec: str, rights: int = 101):
     """Um papel que muda de base na metade da história."""
     data = raw_prices(years=2, stocks=12, funds=0)
@@ -174,6 +181,17 @@ def test_n35_bdr_ratio_is_right_or_silent():
         right += found == ratio
     assert right > 385
     assert bdr_ratio(np.ones(10), np.ones(10), np.ones(10)) is None
+
+
+def test_same_company_survives_a_dividend_and_refuses_a_stranger():
+    rng = np.random.default_rng(1)
+    rate = pd.Series(5.5 * np.exp(np.cumsum(rng.normal(0, 0.008, 250))))
+    stock = pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.02, 250))))
+    paid = np.linspace(1.03, 1.0, 250)  # o arquivo dos EUA desconta os proventos do passado
+    bdr = stock * rate / 15.3 * paid * np.exp(rng.normal(0, 0.008, 250))
+    assert same_company(pd.DataFrame({"b": bdr, "s": stock, "d": rate}))
+    other = pd.Series(50 * np.exp(np.cumsum(rng.normal(0, 0.02, 250))))
+    assert not same_company(pd.DataFrame({"b": bdr, "s": other, "d": rate}))
 
 
 # ------------------------------------------------------------------------------- N36
