@@ -24,6 +24,14 @@ from gii.engine.forecasts import (
     write_forecasts,
     write_scoreboard,
 )
+from gii.engine.scenarios import (
+    run_analogs,
+    run_contradictions,
+    run_diagnosis,
+    run_nowcast,
+    run_scenarios,
+    run_texts,
+)
 from gii.engine.study import Study
 from gii.features.derived import Evaluator
 from gii.features.indicators import build_panel
@@ -31,6 +39,9 @@ from gii.forecast.engine import Forecaster
 from gii.forecast.history import History
 from gii.forecast.ledger import register
 from gii.forecast.resolve import resolve_due
+from gii.macro.direct import DirectModel
+from gii.macro.joint import JointModel
+from gii.macro.nowcast import Nowcast
 from gii.package.documents import (
     EMPTY,
     FORMAT,
@@ -75,6 +86,8 @@ class Tools:
     state: State
     evaluator: Evaluator
     history: History
+    joint: JointModel | None = None
+    nowcast: Nowcast | None = None
     prices: object | None = None  # cache local da B3 e do Stooq, quando existe
     private: dict[str, bytes] = field(default_factory=dict)
 
@@ -87,7 +100,15 @@ class Step:
 
 
 def _forecasts(study: Study, tools: Tools) -> None:
-    run_forecasts(study, Forecaster(tools.history, study.stamp, {}))
+    direct, nowcast = DirectModel(tools.history), Nowcast(tools.history)
+    models = {"direta": direct.predict, "pib_mensal": nowcast.predict}
+    joint = JointModel(tools.history)
+    if joint.ready:
+        models["conjunto"] = joint.predict
+    else:
+        study.gap("Previsões", "modelo conjunto", "faltam séries do Brasil ou do mundo")
+    tools.joint, tools.nowcast = joint, nowcast
+    run_forecasts(study, Forecaster(tools.history, study.stamp, models))
 
 
 def _revisions(study: Study, tools: Tools) -> None:
@@ -100,7 +121,13 @@ def _revisions(study: Study, tools: Tools) -> None:
 STEPS = (
     Step("Números revisados", _revisions),
     Step("Previsões", _forecasts),
+    Step("PIB em tempo real", lambda s, t: run_nowcast(s, t.nowcast)),
+    Step("Diagnósticos da economia", lambda s, t: run_diagnosis(s, t.history)),
+    Step("Cenários", lambda s, t: run_scenarios(s, t.history, t.joint)),
     Step("Textos das previsões", lambda s, t: write_forecasts(s)),
+    Step("Épocas parecidas", lambda s, t: run_analogs(s, t.history)),
+    Step("Comunicados dos bancos centrais", lambda s, t: run_texts(s, t.con)),
+    Step("Contradições", lambda s, t: run_contradictions(s)),
 )
 
 
@@ -244,9 +271,29 @@ def _dictionary(study: Study) -> bytes:
         if spec.saida != "nao":
             source = " + ".join(item.sources)
             origin = spec.serie or spec.conta
-            row = (spec.id, spec.nome, spec.bloco, spec.un, spec.freq, spec.sentido, source, origin)
+            row = (
+                spec.id,
+                spec.nome,
+                spec.bloco,
+                spec.un,
+                spec.freq,
+                spec.sentido,
+                source,
+                origin,
+                "sim" if spec.conferido else "não",
+            )
             rows.append(row)
-    header = ("id", "nome", "bloco", "unidade", "frequencia", "sentido", "fonte", "origem")
+    header = (
+        "id",
+        "nome",
+        "bloco",
+        "unidade",
+        "frequencia",
+        "sentido",
+        "fonte",
+        "origem",
+        "conferido",
+    )
     return csv_bytes(rows, header)
 
 
@@ -263,20 +310,29 @@ def _write_gaps(study: Study) -> None:
     sources = [g.what for g in study.gaps if g.block == "Fontes"]
     if sources:
         lines.append(f"- Fontes sem dado: {', '.join(sorted(sources))}.")
+    others: dict[str, list] = {}
     for gap in study.gaps:
         if gap.block != "Fontes":
-            lines.append(f"- {gap.block}: {gap.what}. Motivo: {gap.why}.")
+            others.setdefault(gap.block, []).append(gap)
+    for block, gaps in others.items():
+        if len(gaps) <= 3:
+            lines += [f"- {block}: {g.what}. Motivo: {g.why}." for g in gaps]
+        else:
+            listed = "; ".join(g.what for g in gaps)
+            lines.append(f"- {block}, {len(gaps)} itens: {listed}. Motivos em dados/lacunas.csv.")
     missing = sorted(study.panel.missing)
     if missing:
         listed = ", ".join(missing[:25])
         more = "; lista inteira em dados/lacunas.csv" if len(missing) > 25 else ""
         lines.append(f"- Indicadores sem dado ({len(missing)}): {listed}{more}.")
-    unchecked = sorted(
-        i.spec.id
-        for i in study.panel.items.values()
-        if not i.spec.conferido and not i.spec.id.endswith(("_12m", "_r3m"))
-    )
+    for item in study.panel.items.values():
+        if item.conflict and not item.spec.id.endswith(("_12m", "_r3m")):
+            lines.append(f"- Duas fontes divergem em {item.spec.id}: {item.conflict}.")
+    unchecked = sum(not i.spec.conferido for i in study.panel.items.values())
     if unchecked:
-        lines.append(f"- Nome ou unidade ainda não conferidos na fonte: {', '.join(unchecked)}.")
+        lines.append(
+            f"- {unchecked} indicadores com nome ou unidade ainda não conferidos na página da fonte: "
+            "confiabilidade até C (coluna `conferido` de dicionario.csv)."
+        )
     text = "\n".join(lines) or "Nenhuma lacuna conhecida."
     study.section("05_contradicoes_e_lacunas", 20, "Lacunas", text, essential=True)

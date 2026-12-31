@@ -4,4 +4,4 @@ interface: {fuso: America/Sao_Paulo, casas_decimais: 2}
 captura: {limite_disco_gb: 40, avisar_em_pct: 80}
 backup: {avisar_apos_dias: 7}
 arquivos: {pasta: "C:/dados_bolsa"}         # onde você guarda os arquivos da B3 e do Stooq. A pasta Downloads também vale
-pacote: {tokens_nivel_1: 25000, tokens_modulo: 12000, guardar: 12}
+pacote: {tokens_nivel_1: 30000, tokens_modulo: 12000, guardar: 12}

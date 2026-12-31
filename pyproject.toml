@@ -54,3 +54,4 @@ extend-exclude = ["docs"]          # o ruff também formata código dentro de Ma
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "DTZ"]
+ignore = ["E501"]                 # o ruff format já quebra o código em 100; sobram textos do pacote
