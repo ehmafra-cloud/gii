@@ -13,14 +13,15 @@ from pathlib import Path
 import pandas as pd
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from gii.calc.exposure import effective_number, hhi, values_by, weights
 from gii.core.clock import to_local
-from gii.core.config import ActiveSource, Config
+from gii.core.config import ActiveSource, Config, EnvSettings, load_env
 from gii.core.diagnostics import code_version
 from gii.core.errors import GiiError
 from gii.core.logs import log_event
 from gii.core.paths import inside
 from gii.core.redact import redact
-from gii.core.text import needed_places, number, signed
+from gii.core.text import fixed, needed_places, number, signed
 from gii.data.asof import (
     asof_series,
     current_row,
@@ -31,12 +32,19 @@ from gii.data.asof import (
 )
 from gii.data.db import database_path, open_db
 from gii.data.state import State, moment
+from gii.detect.changes import detect_changes
+from gii.portfolio.loader import read_version, version_on
+from gii.portfolio.valuation import value_portfolio
 from gii.report.health import check_moments, lost_weeks, source_health
 from gii.report.svg import line_chart
 from gii.report.weeks import Week, closed_weeks, parse_week, previous_week, week_cutoff, week_name
 from gii.sources.bcb import FOCUS_UNITS, slug
 from gii.sources.registry import find_source, has_connector
 from gii.sources.terms import latest_acks
+from gii.thesis.store import list_theses
+from gii.validation.decision import TEXTS as DECISIONS
+from gii.validation.registry import build_report, list_experiments
+from gii.validation.tracking import TEXTS as TRACKING
 
 FOLDER = "resultados/boletins"
 FILES = ("boletim.html", "boletim.md")
@@ -76,19 +84,23 @@ class Content:
     lost: list[str]
     attributions: list[str]
     captures: list[str] = field(default_factory=list)
+    portfolio: dict | None = None  # só percentuais, nunca valores
+    detections: list[str] = field(default_factory=list)  # convites a investigar
+    theses: list[dict] = field(default_factory=list)  # teses abertas ou vencidas
+    signals: list[dict] = field(default_factory=list)  # experimentos e acompanhamento
 
 
 # ------------------------------------------------------------------------ cálculo
 
 
 class _Reader:
-    """Lê cada série uma vez em cada corte e lembra as capturas usadas."""
+    """Lê cada série em dois instantes: o do corte e o da comparação."""
 
-    def __init__(self, con, config: Config, week: Week) -> None:
+    def __init__(self, con, config: Config, now: datetime, before: datetime) -> None:
         self.con = con
         self.config = config
-        self.now = week_cutoff(*week)
-        self.before = week_cutoff(*previous_week(week))
+        self.now = now
+        self.before = before
         self.places = config.app.interface.casas_decimais
 
     def series(self, series_id: str, known_at: datetime) -> pd.DataFrame:
@@ -216,6 +228,25 @@ def _bonds(reader: _Reader) -> list[Indicator]:
     return found
 
 
+def _indicators(reader: _Reader) -> list[Indicator]:
+    return [
+        reader.simple("selic", "bcb_sgs:432", "Meta Selic", "% ao ano", False),
+        reader.simple("cdi", "bcb_sgs:12", "CDI", "% ao dia", False),
+        reader.simple("dolar", "bcb_sgs:1", "Dólar PTAX, venda", "R$ por US$", True),
+        reader.simple("ipca", "bcb_sgs:433", "IPCA do mês", "% ao mês", False),
+        _ipca_year(reader),
+        reader.simple("igpm", "bcb_sgs:189", "IGP-M do mês", "% ao mês", False),
+        reader.simple("ibcbr", "bcb_sgs:24363", "IBC-Br, sem ajuste sazonal", "índice", True),
+        *_focus(reader, list_series(reader.con)),
+        *_bonds(reader),
+    ]
+
+
+def indicators_at(con, config: Config, now: datetime, before: datetime) -> list[Indicator]:
+    """Os indicadores do boletim num instante qualquer, para o dossiê."""
+    return _indicators(_Reader(con, config, now, before))
+
+
 def _charts(reader: _Reader) -> list[dict]:
     today = pd.Timestamp(to_local(reader.now).date())
 
@@ -246,11 +277,7 @@ def _charts(reader: _Reader) -> list[dict]:
 
 def _revisions(reader: _Reader) -> tuple[list[dict], int]:
     data = revised_between(reader.con, reader.before, reader.now)
-    free = {
-        s.id
-        for s in reader.config.sources.fontes
-        if s.situacao != "bloqueada" and s.redistribuicao == "livre"
-    }
+    free = {s.id for s in reader.config.sources.ativas if s.redistribuicao == "livre"}
     data = data[data["source_id"].isin(free)]
     rows = [
         {
@@ -292,38 +319,115 @@ def _health(
     return rows
 
 
-def build_content(
-    con, config: Config, attempts: list[dict], terms: list[dict], week: Week
-) -> Content:
-    """Monta o boletim só com o que era conhecido no corte (R1 e T15)."""
-    reader = _Reader(con, config, week)
-    cutoff = reader.now
-    attempts = [a for a in attempts if moment(a) <= cutoff]
-    accepted = set(latest_acks([t for t in terms if moment(t) <= cutoff]))
+def _portfolio(con, root: Path, cutoff: datetime) -> dict | None:
+    """Percentuais da carteira enviada até o corte.
 
-    indicators = [
-        reader.simple("selic", "bcb_sgs:432", "Meta Selic", "% ao ano", False),
-        reader.simple("cdi", "bcb_sgs:12", "CDI", "% ao dia", False),
-        reader.simple("dolar", "bcb_sgs:1", "Dólar PTAX, venda", "R$ por US$", True),
-        reader.simple("ipca", "bcb_sgs:433", "IPCA do mês", "% ao mês", False),
-        _ipca_year(reader),
-        reader.simple("igpm", "bcb_sgs:189", "IGP-M do mês", "% ao mês", False),
-        reader.simple("ibcbr", "bcb_sgs:24363", "IBC-Br, sem ajuste sazonal", "índice", True),
-        *_focus(reader, list_series(con)),
-        *_bonds(reader),
+    Só entra o que o GII sabe repetir depois: caixa, valor informado, Tesouro e dólar. Preço
+    consultado na hora ou lido de arquivo do usuário não é guardado e fica de fora.
+    """
+    version = version_on(root, to_local(cutoff).date(), saved_until=cutoff)
+    if version is None:
+        return None
+    valuation = value_portfolio(con, read_version(version), cutoff)
+    shares = weights(values_by(valuation, "ativo"))
+    sources = {i.source_id for i in valuation.priced if i.source_id}
+    if any(i.position.currency == "USD" for i in valuation.priced):
+        sources.add("bcb_sgs")
+    return {
+        "since": f"{version.valid_from:%d/%m/%Y}",
+        "total": len(valuation.items),
+        "priced": len(valuation.priced),
+        "groups": [
+            {
+                "title": title,
+                "rows": [
+                    {"name": name, "share": f"{fixed(share * 100, 1)}%"}
+                    for name, share in weights(values_by(valuation, group)).items()
+                ],
+            }
+            for group, title in (("classe", "Classe"), ("moeda", "Moeda"))
+        ],
+        "hhi": fixed(hhi(shares), 2) if shares else NO_DATA,
+        "number": fixed(effective_number(shares), 2) if shares else NO_DATA,
+        "sources": sorted(sources),
+        "captures": sorted({c for i in valuation.priced for c in i.capture_ids}),
+    }
+
+
+WATCHED = (  # série livre e diária: (código, nome, é taxa?)
+    ("bcb_sgs:1", "Dólar PTAX", False),
+    ("fed_board:RIFLGFCY10", "Título dos EUA de 10 anos", True),
+)
+
+
+def _detections(reader: _Reader) -> list[str]:
+    """Só séries guardadas pelo GII, com novidade na semana."""
+    found = []
+    since = to_local(reader.now).date() - timedelta(days=6)
+    for series_id, name, is_rate in WATCHED:
+        data = reader.series(series_id, reader.now)
+        data = data[data["valid_start"] <= pd.Timestamp(to_local(reader.now).date())]
+        values = pd.Series(data["value"].to_numpy(), index=pd.DatetimeIndex(data["valid_start"]))
+        found += [
+            f"{d.name}: {d.text}" for d in detect_changes(name, values, is_rate) if d.day >= since
+        ]
+    return found
+
+
+def _theses(root: Path, cutoff: datetime) -> list[dict]:
+    today = to_local(cutoff).date()
+    return [
+        {"title": t.titulo, "due": f"{t.due:%d/%m/%Y}", "state": t.state(today)}
+        for t in list_theses(root, cutoff)
+        if t.state(today) != "avaliada"
     ]
+
+
+def count_bulletins(root: Path, before: str = "9999") -> int:
+    """Semanas já publicadas, sem contar edições repetidas."""
+    base = root / FOLDER
+    names = [p.name for p in base.iterdir()] if base.is_dir() else []
+    return sum(bool(re.fullmatch(r"\d{4}-S\d{2}", n)) and n < before for n in names)
+
+
+def _signals(con, state: State, config: Config, env: EnvSettings, week: Week) -> list[dict]:
+    """Só o estado de cada experimento, sem nenhum número de desempenho."""
+    cutoff, done = week_cutoff(*week), count_bulletins(state.root, week_name(week))
+    rows = []
+    for experiment in list_experiments(state.root, cutoff):
+        report = build_report(con, state, config, env, experiment, cutoff, done)
+        approved = report.decision in ("aprovado_em_acompanhamento", "contrariado")
+        rows.append(
+            {
+                "name": experiment.id,
+                "decision": DECISIONS[report.decision],
+                "tracking": f"{TRACKING[report.tracking.state]}, {report.tracking.weeks} semana(s)"
+                if approved
+                else "",
+            }
+        )
+    return rows
+
+
+def build_content(con, state: State, config: Config, env: EnvSettings, week: Week) -> Content:
+    """Monta o boletim só com o que era conhecido no corte (R1 e T15)."""
+    cutoff = week_cutoff(*week)
+    reader = _Reader(con, config, cutoff, week_cutoff(*previous_week(week)))
+    attempts = [a for a in state.read("tentativas") if moment(a) <= cutoff]
+    accepted = set(latest_acks([t for t in state.read("termos") if moment(t) <= cutoff]))
+
+    indicators = _indicators(reader)
     revisions, more = _revisions(reader)
-    sources = [
-        s
-        for s in config.sources.fontes
-        if s.situacao != "bloqueada" and s.id in accepted and has_connector(s)
-    ]
+    sources = [s for s in config.sources.ativas if s.id in accepted and has_connector(s)]
+    portfolio = _portfolio(con, state.root, cutoff) if config.app.boletim.incluir_carteira else None
     used = {i.source_id for i in indicators} | {r["source_id"] for r in revisions}
+    used |= set(portfolio["sources"]) if portfolio else set()
     for source_id in sorted(used):  # dado restrito nunca entra como valor
         if find_source(config.sources, source_id).redistribuicao == "proibida":
             raise GiiError(f"o boletim não pode mostrar valores de {source_id}")
     monday = date.fromisocalendar(*week, 1)
     captures = {c for i in indicators for c in i.captures} | {r["capture_id"] for r in revisions}
+    captures |= set(portfolio["captures"]) if portfolio else set()
     return Content(
         week=week_name(week),
         first_day=f"{monday:%d/%m/%Y}",
@@ -338,6 +442,10 @@ def build_content(
         lost=[week_name(w) for w in lost_weeks(attempts, cutoff)],
         attributions=[find_source(config.sources, s).atribuicao for s in sorted(used)],
         captures=sorted(captures),
+        portfolio=portfolio,
+        detections=_detections(reader),
+        theses=_theses(state.root, cutoff),
+        signals=_signals(con, state, config, env, week),
     )
 
 
@@ -368,7 +476,7 @@ def render(content: Content) -> dict[str, str]:
 def publish(state: State, config: Config, week: Week, folder_name: str) -> Path:
     """Grava os três arquivos de uma vez: a pasta só ganha o nome final quando está completa."""
     with open_db(database_path(state.root)) as con:
-        content = build_content(con, config, state.read("tentativas"), state.read("termos"), week)
+        content = build_content(con, state, config, load_env(state.root), week)
     target = inside(state.root, f"{FOLDER}/{folder_name}")
     if target.exists():
         raise GiiError(f"o boletim {folder_name} já existe e não pode ser trocado")

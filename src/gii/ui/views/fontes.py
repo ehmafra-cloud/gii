@@ -2,15 +2,15 @@
 
 import streamlit as st
 
-from gii.core.config import ActiveSource
+from gii.core.config import ActiveSource, BlockedSource, Source
 from gii.data.state import moment
 from gii.sources.registry import has_connector
 from gii.sources.terms import (
-    REASONS,
     SourceStatus,
     acknowledge,
     current_acks,
     questions_for,
+    reason,
     source_status,
 )
 from gii.ui.components import Context, explain_box, open_context, run_view, status_badge
@@ -26,6 +26,11 @@ BADGES = {
 }
 
 
+def available(source: Source) -> bool:
+    live = isinstance(source, ActiveSource) and source.consulta == "na_hora"
+    return live or has_connector(source)
+
+
 def show_source(context: Context, source: ActiveSource, ack: dict | None) -> None:
     status = source_status(source, ack, context.env)
     with st.container(border=True):
@@ -34,7 +39,7 @@ def show_source(context: Context, source: ActiveSource, ack: dict | None) -> Non
         with badge:
             status_badge(BADGES[status], str(status))
         st.markdown(f"{source.dados}. Espaço: {source.tamanho}.")
-        st.caption(f"{REASONS[status]} {source.atribuicao}")
+        st.caption(f"{reason(source, status)} {source.atribuicao}")
         if ack:
             st.caption(f"Último aceite: {context.when(moment(ack))}")
             if ack.get("storage") == "license_bound":
@@ -90,22 +95,37 @@ def render() -> None:
     sources = context.config.sources.fontes
     st.header("Disponíveis agora")
     for source in sources:
-        if has_connector(source):
+        if available(source):
             show_source(context, source, acks.get(source.id))
+
+    st.header("Você baixa à mão")
+    st.markdown("O GII não acessa estes sites. Ele só lê o arquivo que você baixou.")
+    for source in context.config.sources.manuais:
+        st.markdown(
+            f"**{source.nome}.** {source.dados}. {source.leitura_dos_termos}. "
+            f"[Página e termos]({source.pagina})"
+        )
+    st.page_link(
+        "views/carteira.py", label="Abrir os links de download", icon=":material/download:"
+    )
 
     st.header("Próximas etapas")
     st.dataframe(
         [
-            {"Fonte": s.nome, "Dados": s.dados, "Captura a partir da": s.captura_na_etapa}
-            for s in sources
-            if s.situacao != "bloqueada" and not has_connector(s)
+            {
+                "Fonte": s.nome,
+                "Dados": s.dados,
+                "Etapa": "em espera" if s.captura_na_etapa == "E5" else s.captura_na_etapa,
+            }
+            for s in context.config.sources.ativas
+            if not available(s)
         ],
         hide_index=True,
     )
 
     st.header("Bloqueadas")
     for source in sources:
-        if source.situacao == "bloqueada":
+        if isinstance(source, BlockedSource):
             st.markdown(f"**{source.nome}.** {source.motivo}. [Termos]({source.termos_url})")
 
     explain_box(

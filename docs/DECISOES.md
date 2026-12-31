@@ -8,8 +8,8 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-30 | E9 | Testar o primeiro sinal com os fatores do NEFIN, sem fonte paga | aprovada |
 | | E9 | Regra de aprovação: `rigida` ou `moderada` | aberta, decidir antes de registrar o experimento |
 | | E9 | Premissas de custo do A0: 0,20% por lado, troca de 40% por mês, aluguel de 2% ao ano | aberta |
-| | E5 | A brapi permite guardar os dados? | aberta, perguntar ao fornecedor |
-| | E5 | Base de ajuste do preço da brapi | aberta, confirmar por teste |
+| | E5 | A brapi permite guardar os dados? | sem efeito enquanto a E5 estiver em espera |
+| | E5 | Base de ajuste do preço da brapi | sem efeito enquanto a E5 estiver em espera |
 | 2026-12-30 | E0 | O repositório fica **público**, embora a seção 13.5 recomende privado | aprovada |
 | 2026-12-30 | E0 | Diagnóstico em `core/diagnostics.py`, arquivo que a seção 4 não lista: a linha de comando e a tela usam o mesmo código | proposta |
 | 2026-12-30 | E0 | `trace_panel` e `time_travel_bar` (7.2) ficam para as etapas que criam os dados que eles mostram, E1 e E3 | `trace_panel` feito na E1 |
@@ -46,3 +46,25 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-30 | E4 | "Números revisados" mostra até 30 linhas, dos períodos mais recentes, e diz quantas ficaram de fora | proposta |
 | 2026-12-30 | E4 | Se o banco não foi atualizado, o boletim espera a próxima atualização, para não publicar número velho | proposta |
 | 2026-12-30 | E4 | Arquivos `report/weeks.py` e `core/text.py`, que a seção 4 não lista: semana ISO e formato dos números, usados em mais de um lugar | proposta |
+| 2026-12-30 | E4 | Merge na `main` antes do CI, com os testes verdes no Linux e no Windows do usuário | aprovada como exceção |
+| 2026-12-30 | E5 | Nenhum cadastro em fonte de preço. A E5 fica em espera | aprovada |
+| 2026-12-30 | E6 | Preço de hoje consultado na hora e descartado; histórico em arquivos da B3 e do Stooq baixados pelo usuário, com link direto no programa. Especificação passa a 1.3, seção 18 | aprovada |
+| 2026-12-30 | E6 | Yahoo fora do programa, porque os termos vedam leitura automática. Só um botão que abre a página no navegador | aprovada |
+| 2026-12-30 | E6 | A lista da brapi dispensa token segundo a documentação, mas os termos pedem conta para a maioria dos serviços. O usuário lê e responde | aberta |
+| 2026-12-30 | E6 | Stooq encerra em 01/01/2027. Depois, o valor atual dos ativos dos EUA é informado pelo usuário | aberta, falta outra fonte |
+| 2026-12-30 | E6 | Preço de arquivo com mais de 10 dias não vale como preço do dia: aparece como "sem preço" | proposta |
+| 2026-12-30 | E6 | O GII também procura os arquivos na pasta Downloads, só pelos nomes exatos | proposta |
+| 2026-12-30 | E6 | Carteira também pode ser preenchida numa tabela na tela, que gera o mesmo CSV | proposta |
+| 2026-12-30 | E6 | No boletim, ações, ETFs, FIIs e BDRs só entram com valor informado, para o boletim poder ser refeito igual | proposta |
+| 2026-12-30 | E6 | `1.234` no CSV é recusado, com pedido para escrever `1234` ou `1,234` | proposta |
+| 2026-12-31 | E7 a E13 | Implementar tudo de uma vez, numa branch só, e testar no fim. Vale sobre "uma etapa por vez" e sobre esperar o ponto de decisão da fase 2 | aprovada pelo usuário |
+| 2026-12-31 | E8 | Colunas do NEFIN aceitas em mais de uma grafia (`Rm_minus_Rf`, `rm_minus_rf`, `Rm-Rf`), porque a página não as documenta | aberta, confirmar com o arquivo real |
+| 2026-12-31 | E9 | `regra: null` continua no arquivo: escolher rígida ou moderada e aprovar os custos cabe ao usuário | aberta |
+| 2026-12-31 | E9 | O experimento rejeita a segunda abertura por família e guarda registro e resultados em `dados/estado/experimentos/`, que entram no backup | proposta |
+| 2026-12-31 | E10 | `fund_daily` e `fund_registry` sem PRIMARY KEY: a leitura já garante chave única, e o índice de milhões de linhas pesaria à toa. Medido: 2,7 milhões de linhas em 7 segundos | proposta |
+| 2026-12-31 | E10 | Fundo sem indicação de fundo de cotas no cadastro fica como "sem classificação", fora da soma | proposta |
+| 2026-12-31 | E11 | BLS pela versão 1.0 da API, sem cadastro: três anos de histórico. `BLS_API_KEY` deixa de ser necessária | proposta |
+| 2026-12-31 | E11 | BEA só funciona com chave. Sem ela, fica como "Falta a chave", e o PIB vem do Fed da Filadélfia | proposta |
+| 2026-12-31 | E11 | Versão do Fed da Filadélfia vale a partir do dia seguinte ao fim do mês do rótulo: a planilha não informa o dia exato | proposta |
+| 2026-12-31 | E12 | O boletim só detecta mudanças no dólar e no juro de 10 anos dos EUA, porque preços de ativos não são guardados | proposta |
+| 2026-12-31 | Todas | `gii verify` e `testar_tudo.bat`, fora da especificação: conferem cada etapa com os dados reais | pedido do usuário |

@@ -12,6 +12,24 @@ Semana de {{ b.first_day }} a {{ b.last_day }}. Mostra só o que o GII sabia at�
 
 A variação compara com o que o GII sabia no corte da semana anterior.
 
+{% if b.portfolio %}
+## Carteira
+
+Carteira válida desde {{ b.portfolio.since }}. Entram {{ b.portfolio.priced }} de {{ b.portfolio.total }} posições: caixa, valores informados por você e Tesouro Direto. Ações, ETFs, FIIs e BDRs só entram com valor informado, porque o GII não guarda preço de mercado. Os percentuais valem só para essas posições.
+
+{% if b.portfolio.priced %}
+{% for g in b.portfolio.groups %}
+| {{ g.title }} | Peso |
+|---|---|
+{% for r in g.rows %}
+| {{ r.name|celula }} | {{ r.share }} |
+{% endfor %}
+
+{% endfor %}
+Concentração (HHI): {{ b.portfolio.hhi }}. Número efetivo de ativos: {{ b.portfolio.number }}.
+
+{% endif %}
+{% endif %}
 ## Números revisados na semana
 
 {% if not b.has_previous %}
@@ -30,6 +48,34 @@ E mais {{ b.more_revisions }} revisão(ões), que podem ser vistas no Explorador
 {% endif %}
 {% endif %}
 
+{% if b.detections %}
+## O que mudou
+
+Convites a investigar, e não sinais. O GII não atribui causa.
+
+{% for d in b.detections %}
+- {{ d }}.
+{% endfor %}
+
+{% endif %}
+{% if b.theses %}
+## Suas teses
+
+{% for t in b.theses %}
+- {{ t.title }}: {{ t.state }}, prazo {{ t.due }}{% if t.state == 'vencida' %}, sem avaliação{% endif %}.
+{% endfor %}
+
+{% endif %}
+{% if b.signals %}
+## Experimentos
+
+{% for s in b.signals %}
+- {{ s.name }}: {{ s.decision }}{% if s.tracking %}. Acompanhamento: {{ s.tracking }}{% endif %}.
+{% endfor %}
+
+Nenhum resultado aqui é recomendação. O acompanhamento testa a operação e não prova retorno.
+
+{% endif %}
 ## Saúde dos dados
 
 | Fonte | Última verificação | Situação |

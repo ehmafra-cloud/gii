@@ -17,6 +17,7 @@ from helpers import (
     open_state,
     raw_files,
 )
+from phase2 import NEFIN
 from typer.testing import CliRunner
 
 from gii.cli import app
@@ -285,7 +286,7 @@ def test_real_plans_run_from_the_command_line(root):
     respx.get(host="api.bcb.gov.br").respond(json=[{"data": "01/01/2027", "valor": "1,0"}])
     respx.get(host="olinda.bcb.gov.br").respond(json={"value": []})
     respx.get(host="www.tesourotransparente.gov.br").respond(text=TESOURO)
-    respx.get(host="nefin.com.br").respond(text="Date,Rm_minus_Rf\n")
+    respx.get(host="nefin.com.br").respond(text=NEFIN)
     result = make_runner(root, clock).update()
     assert result.status == "ok" and set(result.outcomes) == {"new"}
     folders = {p.parts[-3] for p in (root / "dados/brutos").rglob("*.captura.json")}

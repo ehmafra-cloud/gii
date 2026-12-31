@@ -31,6 +31,7 @@ from gii.ui.components import (
 )
 from gii.ui.theme import PALETTES, current_theme, plotly_template
 from gii.ui.updater import start_command
+from gii.validation.registry import reserved_period_opened
 
 FAVORITE = "bcb_sgs:432"
 WARNINGS = {
@@ -147,6 +148,8 @@ def show_content(context: Context) -> None:
         return
     with open_db(path) as con:
         catalog, stamp = list_series(con), captures_stamp(con)
+    if not reserved_period_opened(context.state):  # ver o gráfico já seria olhar o resultado
+        catalog = catalog[catalog["source_id"] != "nefin_factors"]
     if catalog.empty:
         empty_state(
             "Nenhuma série para mostrar.",

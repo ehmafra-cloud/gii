@@ -2,7 +2,7 @@
 
 Programa local e pessoal que guarda **o que se sabia em cada data**, resume a semana num boletim e mostra os riscos da sua carteira.
 
-> **Estado:** etapa E4. O GII captura, guarda e copia os dados, mostra as séries no **Explorador** e resume cada semana encerrada em **Boletins**. Os preços de ações e ETFs vêm na E5. O andamento está em `PROGRESS.md`.
+> **Estado:** todas as etapas implementadas, menos a E5, em espera. Falta o teste com dados reais. O andamento está em `PROGRESS.md`.
 
 ## Preparar o ambiente (Windows)
 
@@ -26,6 +26,7 @@ O último comando deve terminar com **VERDE**.
 | `iniciar_gii.bat` | Abre a interface | E0 |
 | `atualizar_dados.bat` | Captura os dados do dia | E1 |
 | `rodar_testes.bat` | Confere o programa | já funciona |
+| `testar_tudo.bat` | Confere o programa, as fontes e os seus dados, e grava `logs/teste_completo.txt` | E13 |
 
 Para trocar entre claro e escuro, use o menu de três pontos, no alto à direita.
 
@@ -44,6 +45,9 @@ Rode com `.venv\Scripts\gii <comando>`:
 | `gii fetch <fonte>` | Captura uma fonte agora, sem olhar a periodicidade |
 | `gii rebuild` | Refaz o banco a partir das capturas guardadas |
 | `gii bulletin` | Gera os boletins que faltam. Com `--republish 2027-S03`, cria uma nova edição ao lado da original |
+| `gii dossier` | Grava um texto para você levar a uma IA. Com `--valores`, inclui totais em reais |
+| `gii verify` | Confere cada etapa com os seus dados |
+| `gii exp list`, `register`, `run`, `open` | Experimentos do Laboratório |
 | `gii backup` | Copia seus dados para a pasta de backup |
 | `gii restore <pasta>` | Traz um backup de volta, só numa instalação sem capturas |
 | `gii purge <fonte>` | Apaga os dados de uma fonte, aqui e no backup, quando a licença termina |
@@ -57,6 +61,17 @@ Rode com `.venv\Scripts\gii <comando>`:
 ## Boletim semanal
 
 Sai sozinho na primeira **atualização** feita depois do domingo que encerra a semana, no horário de São Paulo. Semana sem nenhuma atualização vira **semana perdida**, sem boletim. Os arquivos ficam em `resultados/boletins/` e abrem sem internet.
+
+## Carteira e preços
+
+Tudo na tela **Carteira**. Nenhum cadastro é necessário.
+
+1. **Editar ou enviar:** preencha a tabela, ou envie um CSV, e grave. Cada gravação é uma versão nova.
+2. **Arquivos de preço:** abra a página oficial, leia os termos e clique em **Baixar** nos anos que quiser. Deixe os arquivos na pasta Downloads ou em `C:\dados_bolsa`, sem descompactar. Para usar outra pasta, escreva `GII_PRICES_DIR=` no `.env`.
+3. **EUA:** o Stooq encerra a oferta em 01/01/2027. Baixe o arquivo antes disso.
+4. **Preço de hoje:** em **Fontes e termos**, leia e responda os termos de "brapi.dev, último preço da B3".
+
+O GII não acessa os sites da B3, do Stooq nem do Yahoo: os botões abrem no seu navegador. Os preços ficam só na memória e não são gravados.
 
 ## Backup
 

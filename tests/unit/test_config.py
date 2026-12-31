@@ -17,7 +17,12 @@ def test_repository_files_are_valid(root):
     config = load_config(root)
     assert config.app.interface.fuso == "America/Sao_Paulo"
     assert config.experiment.regra is None
-    assert {s.situacao for s in config.sources.fontes} == {"ativa", "opcional", "bloqueada"}
+    assert {s.situacao for s in config.sources.fontes} == {
+        "ativa",
+        "opcional",
+        "manual",
+        "bloqueada",
+    }
 
 
 @pytest.mark.parametrize(

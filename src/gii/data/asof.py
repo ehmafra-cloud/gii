@@ -134,3 +134,45 @@ def current_row(series: pd.DataFrame, known_at: datetime) -> pd.Series | None:
     today = pd.Timestamp(to_local(known_at).date())
     started = series[series["valid_start"] <= today]
     return None if started.empty else started.iloc[-1]
+
+
+def list_all_vintages(con, series_id: str, known_at: datetime) -> pd.DataFrame:
+    """Versões que a própria fonte publicou, como capturadas até `known_at`. Só para a tela."""
+    query = """
+        SELECT valid_start, valid_end, published_at, value FROM vintages
+        WHERE series_id = $id AND available_at <= $known_at
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY valid_start, valid_end, published_at
+                                   ORDER BY available_at DESC) = 1
+        ORDER BY valid_start, published_at
+    """
+    return con.execute(query, {"id": series_id, "known_at": to_db(known_at)}).df()
+
+
+_FUND_FLOWS = """
+WITH daily AS (
+  SELECT * FROM fund_daily WHERE available_at <= $known_at
+    AND ref_date BETWEEN $since AND $today
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY cnpj, subclass, ref_date ORDER BY available_at DESC) = 1
+), registry AS (
+  SELECT * FROM fund_registry WHERE available_at <= $known_at
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY cnpj ORDER BY available_at DESC) = 1
+), measured AS (
+  SELECT cnpj, ref_date, net_worth, coalesce(inflow, 0) - coalesce(outflow, 0) AS net,
+         lag(net_worth) OVER same AS previous, lag(ref_date) OVER same AS previous_date
+  FROM daily WINDOW same AS (PARTITION BY cnpj, subclass ORDER BY ref_date)
+)
+SELECT m.ref_date, r.fund_class, coalesce(r.is_fund_of_funds, FALSE) AS is_fund_of_funds,
+       (r.cnpj IS NOT NULL AND r.is_fund_of_funds IS NOT NULL) AS classified,
+       sum(m.net_worth) AS net_worth,
+       sum(m.net) FILTER (m.previous > 0 AND m.ref_date - m.previous_date <= 10) AS net,
+       sum(m.previous) FILTER (m.previous > 0 AND m.ref_date - m.previous_date <= 10) AS previous,
+       count(DISTINCT m.cnpj) AS funds
+FROM measured m LEFT JOIN registry r USING (cnpj)
+GROUP BY ALL ORDER BY m.ref_date, r.fund_class
+"""
+
+
+def asof_fund_flows(con, since: date, known_at: datetime) -> pd.DataFrame:
+    """Por dia e classe: patrimônio, captação menos resgate e patrimônio do dia anterior."""
+    values = {"since": since, "known_at": to_db(known_at), "today": to_local(known_at).date()}
+    return con.execute(_FUND_FLOWS, values).df()

@@ -24,7 +24,7 @@ from gii.report.bulletin import publish_pending
 from gii.sources.base import Connector, FetchTask
 from gii.sources.http import Downloader, InvalidContent, check_content, new_client
 from gii.sources.registry import CONNECTORS, find_source
-from gii.sources.terms import REASONS, SourceStatus, current_acks, source_status
+from gii.sources.terms import SourceStatus, current_acks, reason, source_status
 
 CHECKED = ("new", "unchanged")
 BAD = ("failed", "quota")
@@ -101,11 +101,13 @@ class Runner:
         ack = current_acks(self.state).get(source.id)
         status = source_status(source, ack, self.env)
         if status not in (SourceStatus.RELEASED, SourceStatus.MANUAL):
-            hint = REASONS[status]
+            hint = reason(source, status)
             if status == SourceStatus.PENDING:
                 hint += f" Rode: gii terms ack {source.id}"
             raise GiiError(f"{source.nome}: {status}", hint)
         if source.id not in self._connectors:
+            if source.consulta == "na_hora":
+                raise GiiError(f"{source.nome}: só é consultada na tela Carteira")
             raise GiiError(
                 f"{source.nome}: a captura ainda não foi criada",
                 f"Ela nasce na etapa {source.captura_na_etapa}.",
@@ -226,6 +228,9 @@ class Runner:
                 )
                 self._record(source.id, task.resource, "quota", outcomes, error=error)
                 return
+            if task.key_param:
+                key = self.env.keys.get(source.chave or "", "")
+                task = replace(task, params={**task.params, task.key_param: key})
             used += self._capture_task(task, source.intervalo_minimo_s, downloader, outcomes)
 
     def _capture_task(
@@ -259,6 +264,8 @@ class Runner:
             details["bytes"] = len(response.content)
             try:
                 check_content(task.ext, response.content)
+                if task.must_contain and task.must_contain.encode() not in response.content:
+                    raise InvalidContent("a fonte respondeu com uma mensagem de erro")
                 saved = save_capture(
                     self.root,
                     task.source_id,

@@ -32,7 +32,7 @@ def open_db(path: Path, timeout: float = 30.0):
 
 
 BUSY_MESSAGE = "Banco em uso por outra tarefa. Tente de novo em instantes."
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 _SCHEMA = Path(__file__).with_name("schema.sql")
 
 

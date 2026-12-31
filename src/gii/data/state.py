@@ -15,7 +15,7 @@ from gii.core.logs import log_event
 from gii.core.paths import inside
 from gii.core.redact import redact
 
-StateFile = Literal["termos", "tentativas", "execucoes", "backups", "expurgos"]
+StateFile = Literal["termos", "tentativas", "execucoes", "backups", "expurgos", "rupturas"]
 
 
 @dataclass(frozen=True)
@@ -27,10 +27,10 @@ class State:
     run_id: str
     secrets: tuple[str, ...] = field(default=(), repr=False)
 
-    def path(self, name: StateFile) -> Path:
+    def path(self, name: StateFile | str) -> Path:
         return inside(self.root, f"dados/estado/{name}.jsonl")
 
-    def append(self, name: StateFile, record: dict) -> dict:
+    def append(self, name: StateFile | str, record: dict) -> dict:
         """Acrescenta uma linha e só termina depois de confirmada em disco."""
         path = self.path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -49,7 +49,7 @@ class State:
                 os.fsync(file.fileno())
         return entry
 
-    def read(self, name: StateFile) -> list[dict]:
+    def read(self, name: StateFile | str) -> list[dict]:
         """Todas as linhas, na ordem em que foram gravadas. Linha quebrada é avisada no log."""
         path = self.path(name)
         if not path.is_file():

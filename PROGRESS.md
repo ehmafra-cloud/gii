@@ -10,17 +10,17 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 | 1 | E1 | Cofre, termos e primeiras capturas | na `main`, com captura real; o CI ainda não rodou |
 | 1 | E2 | Rotina diária, CVM e backup | na `main`; o CI ainda não rodou |
 | 1 | E3 | Banco e Explorador | na `main`; o CI ainda não rodou |
-| 1 | E4 | Boletim semanal | parcial: faltam o CI e o aceite no Windows |
-| 1 | E5 | Preços | não iniciada |
-| 1 | E6 | Carteira | não iniciada |
-| 1 | E7 | Dossiê e fechamento da fase 1 | não iniciada |
+| 1 | E4 | Boletim semanal | na `main`; o CI ainda não rodou |
+| 1 | E5 | Preços | em espera (especificação, seção 18) |
+| 1 | E6 | Carteira | parcial: faltam o CI e o aceite no Windows |
+| 1 | E7 | Dossiê e fechamento da fase 1 | parcial: faltam o CI e o aceite no Windows |
 | | | **Ponto de decisão** | |
-| 2 | E8 | Fatores e tela Sinais | não iniciada |
-| 2 | E9 | Laboratório | não iniciada |
-| 2 | E10 | Brasil: juros e fundos | não iniciada |
-| 2 | E11 | EUA e posicionamento | não iniciada |
-| 2 | E12 | Detecção e teses | não iniciada |
-| 2 | E13 | Acompanhamento e fechamento da fase 2 | não iniciada |
+| 2 | E8 | Fatores e tela Sinais | parcial: faltam o CI e o aceite no Windows |
+| 2 | E9 | Laboratório | parcial: faltam o CI e o aceite no Windows |
+| 2 | E10 | Brasil: juros e fundos | parcial: faltam o CI e o aceite no Windows |
+| 2 | E11 | EUA e posicionamento | parcial: faltam o CI e o aceite no Windows |
+| 2 | E12 | Detecção e teses | parcial: faltam o CI e o aceite no Windows |
+| 2 | E13 | Acompanhamento e fechamento da fase 2 | parcial: faltam o CI e o aceite no Windows |
 
 ## Kit inicial (30/12/2026)
 **Testado no Linux, Python 3.12:** instalação com `requirements.lock`, `ruff`, os quatro testes do esqueleto e os dois temas num app de exemplo.
@@ -84,18 +84,46 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Como retomar:** seguir para a E4.
 
 ## E4: Boletim semanal (30/12/2026)
-**Status:** parcial. O código está completo; faltam o CI e o aceite do usuário.
+**Status:** concluída, com merge antes do CI por decisão do usuário.
 **Implementado:** boletim por semana ISO em HTML, Markdown e manifesto, com SVG próprio; geração pela rotina e por `gii bulletin`; nova edição com `--republish`; semanas perdidas; tela Boletins com leitura, conferência do SHA-256 e comparação.
 **Testado com dados sintéticos:** os sete testes obrigatórios da E4, com T12 e T15, no Linux com Python 3.12.
 **Testado com amostras escritas à mão:** duas semanas simuladas de SGS e Tesouro.
 **Testado com amostras reais:** NÃO.
 **Testado ao vivo:** NÃO. O primeiro boletim real sai na primeira atualização a partir de 04/01/2027.
 **Testado no navegador (Chrome, Linux):** tela Boletins e o HTML aberto fora do app, sem internet, no tema escuro.
-**Testado no Windows:** NÃO.
-**NÃO testado:** dados reais, Windows, impressão.
+**Testado no Windows:** pelo usuário, `rodar_testes.bat` verde (202 testes).
+**NÃO testado:** dados reais, impressão.
 **Decisões e dúvidas:** ver docs/DECISOES.md
 **Pendências para o usuário:** atualizar numa segunda-feira e conferir dois números com os sites de origem.
-**Como retomar:** conferir o primeiro boletim real e pedir a E5.
+**Como retomar:** conferir o primeiro boletim real.
+
+## E6: Carteira (30/12/2026)
+**Status:** parcial. O código está completo; faltam o CI e o aceite do usuário.
+**Implementado:** carteira em CSV ou numa tabela na tela, com versões por data; valor em reais, exposições, concentração, simulação de aporte; preço da B3 consultado na hora, sem gravar; leitura dos arquivos da B3 e do Stooq baixados pelo usuário, com links na tela; variação, volatilidade, maior queda e correlação; seção Carteira no boletim, só com percentuais; especificação 1.3.
+**Testado com dados sintéticos:** os oito testes obrigatórios da E6 e os cinco da seção 18.5, no Linux com Python 3.12. Leitura de um arquivo de 590 MB, tamanho aproximado de um ano da B3: 1 segundo.
+**Testado com amostras escritas à mão:** arquivos no formato da B3 e do Stooq e resposta no formato da brapi.
+**Testado com amostras reais:** NÃO.
+**Testado ao vivo:** NÃO. Há um teste `live` para a lista da brapi. O link direto da B3 não foi aberto daqui.
+**Testado no navegador (Chrome, Linux):** as cinco abas da Carteira e Fontes e termos, com um servidor local de mentira.
+**Testado no Windows:** NÃO.
+**NÃO testado:** arquivos reais da B3 e do Stooq, envio de CSV pelo navegador, tempo de leitura no computador do usuário.
+**Decisões e dúvidas:** ver docs/DECISOES.md
+**Pendências para o usuário:** baixar o arquivo do Stooq até 31/12/2026; responder os termos da lista da brapi; preencher a carteira e comparar com a corretora.
+**Como retomar:** conferir o aceite e pedir a E7.
+
+## E7 a E13 (31/12/2026)
+**Status:** parcial. O código está completo; faltam o CI, o teste com dados reais e o aceite do usuário.
+**Implementado:** dossiê; sinal A0, registro, execução, abertura única, portões, decisão e acompanhamento; leitura do NEFIN e da CVM; juros do Brasil e fundos; BLS, BEA, Fed, Fed da Filadélfia e CFTC; detecções; teses; oito telas novas; novas seções do boletim; `gii verify`, `gii exp` e `testar_tudo.bat`.
+**Testado com dados sintéticos:** todos os testes obrigatórios da E7 à E13, no Linux com Python 3.12, mais um percurso inteiro, da pasta vazia à restauração do backup. A lista está em `docs/ROTEIRO_DE_TESTES.md`.
+**Testado com amostras escritas à mão:** arquivos no formato de cada fonte.
+**Testado com amostras reais:** NÃO.
+**Testado ao vivo:** NÃO. Formatos conferidos em páginas oficiais: Fed, CFTC, BLS e nomes de arquivo do Fed da Filadélfia. Conferidos só por terceiros: colunas do cadastro da CVM e do NEFIN.
+**Testado no navegador (Chrome, Linux):** as oito telas novas, com dados de exemplo.
+**Testado no Windows:** NÃO.
+**NÃO testado:** qualquer fonte nova com internet; endereço das planilhas da Filadélfia sem o código que a página acrescenta; BEA, que exige chave; tempo de leitura da CVM no computador do usuário.
+**Decisões e dúvidas:** ver docs/DECISOES.md
+**Pendências para o usuário:** aceitar os termos das fontes novas, rodar `testar_tudo.bat` e enviar `logs/teste_completo.txt`; escolher a regra do experimento.
+**Como retomar:** corrigir o que o relatório apontar. A tag `v0.2.0` só depois do aceite.
 
 ## Pendências do usuário
 Ver a seção 14 da especificação.

@@ -10,6 +10,7 @@ from gii.report.health import lost_weeks
 from gii.report.weeks import week_name
 from gii.ui.components import (
     Context,
+    dossier_panel,
     empty_state,
     explain_box,
     open_context,
@@ -33,6 +34,7 @@ def render() -> None:
 
 
 def show_content(context: Context) -> None:
+    dossier_panel(context, "boletins")
     lost = lost_weeks(context.state.read("tentativas"), context.clock.now())
     if lost:
         names = ", ".join(week_name(week) for week in lost[-10:])

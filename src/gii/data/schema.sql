@@ -36,3 +36,19 @@ CREATE TABLE IF NOT EXISTS warnings (          -- avisos de qualidade, refeitos 
   capture_id VARCHAR NOT NULL, kind VARCHAR NOT NULL, series_id VARCHAR, detail VARCHAR NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (key VARCHAR PRIMARY KEY, value VARCHAR NOT NULL);  -- schema_version
+
+-- Fase 2 ---------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS vintages (          -- a própria fonte publica as versões de cada época
+  series_id VARCHAR NOT NULL, valid_start DATE NOT NULL, valid_end DATE NOT NULL,
+  published_at DATE NOT NULL,                  -- último dia do mês da versão: nunca antes do real
+  value DOUBLE NOT NULL, available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fund_daily (
+  cnpj VARCHAR NOT NULL, subclass VARCHAR NOT NULL,   -- '' quando não há subclasse
+  ref_date DATE NOT NULL, net_worth DOUBLE, quota DOUBLE, inflow DOUBLE, outflow DOUBLE,
+  holders INTEGER, available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fund_registry (
+  cnpj VARCHAR NOT NULL, name VARCHAR, fund_class VARCHAR NOT NULL, is_fund_of_funds BOOLEAN,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);

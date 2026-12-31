@@ -18,6 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from gii.core.errors import ConfigError
 
 BACKUP_VARIABLE = "GII_BACKUP_DIR"
+PRICES_VARIABLE = "GII_PRICES_DIR"
+FOLDER_VARIABLES = (BACKUP_VARIABLE, PRICES_VARIABLE)
 KEY_VARIABLES = ("MASSIVE_API_KEY", "BRAPI_TOKEN", "BLS_API_KEY", "BEA_API_KEY")
 
 
@@ -66,6 +68,10 @@ class Carteira(_Strict):
     minimo_pregoes_correlacao: int = Field(ge=2)
 
 
+class Arquivos(_Strict):
+    pasta: str = Field(min_length=1)
+
+
 class AppConfig(_Strict):
     interface: Interface
     captura: Captura
@@ -73,6 +79,7 @@ class AppConfig(_Strict):
     boletim: Boletim
     precos: Precos
     carteira: Carteira
+    arquivos: Arquivos
 
 
 # ------------------------------------------------------------- configs/fontes.yaml
@@ -92,6 +99,7 @@ class ActiveSource(_Strict):
     nome: str
     dados: str
     situacao: Literal["ativa", "opcional"]
+    consulta: Literal["guarda", "na_hora"] = "guarda"
     captura_na_etapa: str
     leitura_na_etapa: str | None
     frequencia: Literal["diaria", "semanal", "mensal"]
@@ -123,18 +131,42 @@ class BlockedSource(_Strict):
     motivo: str = Field(min_length=1)
 
 
+class ManualSource(_Strict):
+    """O usuário baixa o arquivo no navegador. O programa nunca acessa o site."""
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    nome: str
+    dados: str
+    situacao: Literal["manual"]
+    mercado: Literal["brasil", "eua"]
+    pagina: str = Field(pattern=r"^https://")
+    arquivo: str | None
+    termos_url: str = Field(pattern=r"^https://")
+    leitura_dos_termos: str
+    ajuste: str
+    atribuicao: str = Field(min_length=1)
+
+
 class OutOfScope(_Strict):
     id: str
     motivo: str
 
 
-Source = Annotated[ActiveSource | BlockedSource, Field(discriminator="situacao")]
+Source = Annotated[ActiveSource | BlockedSource | ManualSource, Field(discriminator="situacao")]
 
 
 class SourceCatalog(_Strict):
     versao: int
     fontes: list[Source]
     fora_do_escopo: list[OutOfScope]
+
+    @property
+    def ativas(self) -> list[ActiveSource]:
+        return [s for s in self.fontes if isinstance(s, ActiveSource)]
+
+    @property
+    def manuais(self) -> list[ManualSource]:
+        return [s for s in self.fontes if isinstance(s, ManualSource)]
 
     @field_validator("fontes")
     @classmethod
@@ -206,6 +238,7 @@ class EnvSettings:
     keys: Mapping[str, str] = field(default_factory=dict, repr=False)
     secrets: tuple[str, ...] = field(default=(), repr=False)  # tudo o que `redact` deve esconder
     problems: tuple[str, ...] = ()
+    prices_dir: str = ""
 
     def has_key(self, name: str) -> bool:
         return bool(self.keys.get(name))
@@ -229,15 +262,16 @@ def load_env(root: Path) -> EnvSettings:
             ) from exc
         values = dict(dotenv_values(stream=StringIO(text), interpolate=False))
 
-        paths = re.findall(rf"(?m)^\s*{BACKUP_VARIABLE}\s*=[ \t]*(.*?)\s*$", text)
-        if paths:  # lido à parte: entre aspas, o \t de D:\teste viraria uma tabulação
-            values[BACKUP_VARIABLE] = paths[-1].strip("\"' ")
+        for folder in FOLDER_VARIABLES:  # à parte: entre aspas, o \t de D:\teste viraria tabulação
+            paths = re.findall(rf"(?m)^\s*{folder}\s*=[ \t]*(.*?)\s*$", text)
+            if paths:
+                values[folder] = paths[-1].strip("\"' ")
 
-    known = (BACKUP_VARIABLE, *KEY_VARIABLES)
+    known = (*FOLDER_VARIABLES, *KEY_VARIABLES)
     secrets: set[str] = set()
     for name, value in values.items():
         if name in known:
-            if value and name != BACKUP_VARIABLE:
+            if value and name not in FOLDER_VARIABLES:
                 secrets.add(value)
             continue
         # Pode ser uma chave colada no lugar errado: não repetir o conteúdo e tratar como segredo.
@@ -258,6 +292,7 @@ def load_env(root: Path) -> EnvSettings:
         keys=keys,
         secrets=tuple(sorted(secrets)),
         problems=tuple(dict.fromkeys(problems)),
+        prices_dir=(values.get(PRICES_VARIABLE) or os.environ.get(PRICES_VARIABLE, "")).strip(),
     )
 
 
@@ -322,7 +357,7 @@ def _explain(error: dict, data: dict) -> str:
     if kind == "union_tag_not_found":
         return f"falta o campo '{where}.situacao'"
     if kind == "union_tag_invalid":
-        return f"valor inválido em '{where}.situacao' (use ativa, opcional ou bloqueada)"
+        return f"valor inválido em '{where}.situacao' (use ativa, opcional, manual ou bloqueada)"
     if kind == "literal_error":
         options = re.sub(r"\bor\b", "ou", str(context.get("expected", "")))
         return f"valor inválido em '{where}' (use {options})"
