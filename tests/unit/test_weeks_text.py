@@ -1,11 +1,8 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
-import pandas as pd
 import pytest
 
 from gii.core.text import number, signed
-from gii.report.bulletin import twelve_months
-from gii.report.svg import line_chart
 from gii.report.weeks import closed_weeks, next_week, parse_week, previous_week, week_cutoff
 
 
@@ -40,28 +37,3 @@ def test_numbers(value, text):
 def test_signed_numbers():
     assert (signed(0.5), signed(-0.25), signed(0)) == ("+0,50", "-0,25", "0,00")
     assert (signed(0.02), signed(-0.001), signed(0.0004, 6)) == ("+0,02", "0,00", "+0,000400")
-
-
-def monthly(values, start="2026-01-01") -> pd.DataFrame:
-    days = pd.date_range(start, periods=len(values), freq="MS")
-    captures = [f"c{n}" for n in range(len(values))]
-    return pd.DataFrame({"valid_start": days, "value": values, "capture_id": captures})
-
-
-def test_twelve_months_is_compounded_and_never_guessed():
-    data = monthly([1.0] * 13)
-    now = datetime(2027, 6, 1, tzinfo=UTC)
-    found = twelve_months(data, now)
-    assert [round(v, 6) for _, v, _ in found] == [round((1.01**12 - 1) * 100, 6)] * 2
-    assert found[0][0] == date(2026, 12, 1) and len(found[0][2]) == 12
-    assert twelve_months(data.drop(index=5), now) == []
-    assert twelve_months(data, datetime(2026, 11, 20, tzinfo=UTC)) == []
-
-
-def test_chart_is_stable_and_described():
-    points = [(date(2027, 1, d), v) for d, v in ((1, 5.0), (2, 5.5), (3, 5.25))]
-    chart = line_chart("Dólar <teste>", "R$", points)
-    assert chart == line_chart("Dólar <teste>", "R$", points)
-    assert "Dólar &lt;teste&gt;, em R$: de 5,00 em 01/01/2027 a 5,25" in chart
-    assert "nan" not in line_chart("x", "y", [(date(2027, 1, 1), 0.0), (date(2027, 1, 2), 0.0)])
-    assert line_chart("x", "y", points[:1]) == ""

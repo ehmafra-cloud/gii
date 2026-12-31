@@ -1,17 +1,16 @@
 import pytest
-from helpers import YES, accept, clock_at, open_state
+from helpers import accept, clock_at, open_state
 
 from gii.core.config import EnvSettings, load_config
 from gii.report.health import build_alerts
 from gii.sources.registry import CONNECTORS, find_source
-from gii.sources.terms import acknowledge
 
 GB = 1024**3
 
 
 def plan(root, source_id):
     source = find_source(load_config(root).sources, source_id)
-    return CONNECTORS[source_id](source).plan(clock_at(2027, 1, 4, 12).now(), [])
+    return CONNECTORS[source_id](source).plan(clock_at(2027, 1, 4, 12).now(), 2024)
 
 
 def test_other_cvm_plans(root):
@@ -21,10 +20,16 @@ def test_other_cvm_plans(root):
         ("cad_fi", "csv", "month"),
     ]
     assert registry[1].url == "https://dados.cvm.gov.br/dados/FI/CAD/DADOS/cad_fi.csv"
-    assert [t.resource for t in plan(root, "cvm_dfp")] == ["dfp_2027", "dfp_2026"]
+    names = [(t.resource, t.every) for t in plan(root, "cvm_dfp")]
+    assert names == [
+        ("dfp_2027", "month"),
+        ("dfp_2026", "month"),
+        ("dfp_2025", "once"),
+        ("dfp_2024", "once"),
+    ]
     itr = plan(root, "cvm_itr")[1]
     assert itr.url.endswith("itr_cia_aberta_2026.zip") and itr.may_be_missing
-    assert [t.resource for t in plan(root, "cvm_cda")] == ["cda_202612", "cda_202611", "cda_202610"]
+    assert [t.resource for t in plan(root, "cvm_ipe")] == ["ipe_2027", "ipe_2026"]
 
 
 @pytest.fixture
@@ -50,9 +55,9 @@ def test_backup_and_disk_alerts(root, alerts):
     open_state(root, clock_at(2027, 1, 4)).append("backups", {"kind": "backup", "status": "ok"})
     assert alerts(2027, 1, 11) == ""
     assert "mais de 7 dias" in alerts(2027, 1, 11, 1)
-    assert alerts(2027, 1, 5, used=15.9 * GB) == ""
-    assert "80%" in alerts(2027, 1, 5, used=16 * GB)
-    assert "captura está parada" in alerts(2027, 1, 5, used=20 * GB)
+    assert alerts(2027, 1, 5, used=31.9 * GB) == ""
+    assert "80%" in alerts(2027, 1, 5, used=32 * GB)
+    assert "captura está parada" in alerts(2027, 1, 5, used=40 * GB)
 
 
 def test_late_source_and_three_failures_in_a_row(root, alerts):
@@ -66,9 +71,3 @@ def test_late_source_and_three_failures_in_a_row(root, alerts):
     assert "seguidas" not in alerts(2027, 1, 7)
     attempt(root, 2027, 1, 7, outcome="failed", run="7")
     assert "3 falhas seguidas" in alerts(2027, 1, 7)
-
-
-def test_optional_source_is_off_until_the_user_turns_it_on(root):
-    source = find_source(load_config(root).sources, "cvm_dfp")
-    state = open_state(root, clock_at(2027, 1, 4))
-    assert acknowledge(state, source, YES | {"enabled": "yes"})["enabled"] == "yes"

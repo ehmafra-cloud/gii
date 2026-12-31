@@ -1,3 +1,3 @@
-"""GII: informação rastreável, boletim semanal, carteira e teste honesto de sinais."""
+"""GII: dados econômicos e de mercado, calculados para uma IA interpretar."""
 
-__version__ = "0.2.0"
+__version__ = "2.0.0a1"

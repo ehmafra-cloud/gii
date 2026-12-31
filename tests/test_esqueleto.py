@@ -31,7 +31,5 @@ def test_blocked_sources_have_no_connector_data():
         elif source["situacao"] == "manual":
             assert "acesso" not in source and source["leitura_dos_termos"], source["id"]
         else:
-            assert source["frequencia"] in ("diaria", "semanal", "mensal"), source["id"]
-            assert source["redistribuicao"] in ("livre", "proibida", "nao_informada"), source["id"]
-            assert source["uso_historico"] in ("nenhum", "mercado", "vintages"), source["id"]
+            assert source["saida"] in ("livre", "derivado", "nao"), source["id"]
             assert source["atribuicao"], source["id"]

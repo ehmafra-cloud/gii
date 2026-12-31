@@ -25,7 +25,6 @@ from gii.core.clock import Clock
 from gii.core.config import load_env
 from gii.core.errors import GiiError
 from gii.core.logs import start_logging, stop_logging
-from gii.sources.runner import QUOTA_SHARE
 
 pytestmark = pytest.mark.integration
 TESOURO = (
@@ -197,23 +196,6 @@ def test_interval_between_requests_of_the_same_source(root):
 
 
 @respx.mock
-def test_quota_stops_the_source_for_the_month(root):
-    (root / ".env").write_text(f"BRAPI_TOKEN={KEY}\n", "utf-8")
-    clock = clock_at(2027, 1, 20)
-    accept(root, clock, "brapi_br_prices")
-    used = int(QUOTA_SHARE * 1000)
-    open_state(root, clock).append(
-        "tentativas",
-        {"source_id": "brapi_br_prices", "resource": "x", "outcome": "failed", "requests": used},
-    )
-    route = respx.route().respond(json=[1])
-    connectors = {"brapi_br_prices": fake_connector(("a", "day"), ("b", "day"))}
-    result = make_runner(root, clock, connectors).update()
-    assert result.outcomes == {"quota": 1} and not route.called
-    assert make_runner(root, clock_at(2027, 2, 2), connectors).update().outcomes == {"new": 2}
-
-
-@respx.mock
 def test_broken_connector_does_not_stop_the_others(root):
     class Broken:
         def __init__(self, source): ...
@@ -246,12 +228,12 @@ def test_second_update_at_the_same_time_leaves_with_code_3(root):
 
 @respx.mock
 def test_t12_key_is_never_written(root):
-    (root / ".env").write_text(f"BRAPI_TOKEN={KEY}\n", "utf-8")
+    (root / ".env").write_text(f"CONTATO_SEC={KEY}\n", "utf-8")
     start_logging(root, "comando", Clock(), load_env(root).secrets)
     clock = clock_at(2027, 1, 4)
-    accept(root, clock, "brapi_br_prices")
+    accept(root, clock, "sec_edgar")
     connectors = {
-        "brapi_br_prices": fake_connector(
+        "sec_edgar": fake_connector(
             ("bom", "day"),
             ("ruim", "day"),
             ("pagina", "day"),
@@ -260,7 +242,7 @@ def test_t12_key_is_never_written(root):
             headers={"Authorization": f"Bearer {KEY}"},
         )
     }
-    base = f"{URL}/brapi_br_prices"
+    base = f"{URL}/sec_edgar"
     good = respx.get(url__startswith=f"{base}/bom").respond(json=[1])
     respx.get(url__startswith=f"{base}/ruim").respond(401, text=KEY)
     respx.get(url__startswith=f"{base}/pagina").respond(200, html=f"<p>{KEY}</p>")

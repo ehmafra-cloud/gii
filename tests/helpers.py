@@ -29,8 +29,6 @@ def accept(root: Path, clock: FixedClock, *source_ids: str, **changes: str) -> N
     for source in load_config(root).sources.ativas:
         if source.id in source_ids:
             answers = YES | changes
-            if source.consulta == "na_hora":
-                answers = {"automation": answers["automation"]}
             acknowledge(open_state(root, clock), source, answers)
 
 
@@ -41,7 +39,7 @@ def fake_connector(*tasks: tuple[str, str], **options):
         def __init__(self, source) -> None:
             self.source_id = source.id
 
-        def plan(self, now, instruments):
+        def plan(self, now, since):
             return [
                 FetchTask(
                     source_id=self.source_id,

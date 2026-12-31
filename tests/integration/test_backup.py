@@ -199,16 +199,16 @@ def test_update_makes_one_backup_a_day_and_its_failure_is_visible(root, target):
 def test_disk_limit_stops_the_capture(root):
     path = root / "configs/app.yaml"
     path.write_text(
-        path.read_text("utf-8").replace("limite_disco_gb: 20", "limite_disco_gb: 0.000001"), "utf-8"
+        path.read_text("utf-8").replace("limite_disco_gb: 40", "limite_disco_gb: 0.000001"), "utf-8"
     )
-    (root / "resultados").mkdir()
-    (root / "resultados/x").write_bytes(b"0" * 2000)
+    (root / "pacotes").mkdir()
+    (root / "pacotes/x").write_bytes(b"0" * 2000)
     clock = clock_at(2027, 1, 4)
     accept(root, clock, SGS)
     route = respx.route().respond(json=[1])
     result = make_runner(root, clock, CONNECTORS).update()
     assert result.status == "failed" and "limite" in result.message
-    assert not route.called and (root / "resultados/x").exists()
+    assert not route.called and (root / "pacotes/x").exists()
 
 
 def test_cvm_plan_and_file_not_published_yet(root):

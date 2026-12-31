@@ -90,8 +90,27 @@ def test_focus_makes_one_series_per_target_year(root):
         "bcb_focus:cambio:2028:mediana": 5.6,
         "bcb_focus:cambio:media-do-ano:2027:mediana": 5.4,
     }
+    assert "Câmbio para 2027, mediana" in parsed.series["name"].tolist()
+
+
+def test_focus_other_services(root):
+    rows = [focus(Indicador="IPCA", DataReferencia="01/2028", DesvioPadrao=0.1)]
+    content = json.dumps({"value": rows}).encode()
+    url = FOCUS_URL.replace("'C'", "'IPCA'")
+    parsed = parse(root, "bcb_focus", "mensais_ipca_recente", content, url)
+    assert values(parsed) == {
+        "bcb_focus:ipca:m:2028-01:mediana": 5.5,
+        "bcb_focus:ipca:m:2028-01:dp": 0.1,
+    }
     assert parsed.covers == (date(2026, 11, 1), date(2026, 12, 30))
-    assert parsed.series.iloc[0]["name"] == "Câmbio para 2027, mediana"
+    meeting = {k: v for k, v in focus(Indicador="Selic").items() if k != "DataReferencia"}
+    content = json.dumps({"value": [meeting | {"Reuniao": "R1/2027"}]}).encode()
+    found = values(parse(root, "bcb_focus", "reunioes_selic_2026", content, FOCUS_URL))
+    assert found == {"bcb_focus:selic:r:2027-r1:mediana": 5.5}
+    year = {k: v for k, v in focus(Indicador="IPCA").items() if k != "DataReferencia"}
+    content = json.dumps({"value": [year | {"Suavizada": "S"}]}).encode()
+    found = values(parse(root, "bcb_focus", "doze_ipca_2026", content, FOCUS_URL))
+    assert found == {"bcb_focus:ipca:12m:mediana": 5.5}
 
 
 def test_focus_empty_or_wrong_answers(root):

@@ -21,7 +21,7 @@ def everything_written(root) -> str:
 def test_version(root):
     result = runner.invoke(app, ["version"])
     assert result.exit_code == 0
-    assert result.output.startswith("GII 0.") and "sem-git" in result.output
+    assert result.output.startswith("GII 2.") and "sem-git" in result.output
 
 
 def test_module_call_used_by_the_bat_file(root):
@@ -38,13 +38,13 @@ def test_module_call_used_by_the_bat_file(root):
 @pytest.mark.parametrize("place", ["ambiente", "arquivo"])
 def test_diagnose_never_shows_the_key(root, monkeypatch, place):
     if place == "ambiente":
-        monkeypatch.setenv("BRAPI_TOKEN", KEY)
+        monkeypatch.setenv("CONTATO_SEC", KEY)
     else:
-        (root / ".env").write_text(f"BRAPI_TOKEN={KEY}\n", "utf-8")
+        (root / ".env").write_text(f"CONTATO_SEC={KEY}\n", "utf-8")
     result = runner.invoke(app, ["diagnose"])
     assert result.exit_code == 0
     report = next((root / "logs").glob("diagnostico_*.md")).read_text("utf-8")
-    assert "BRAPI_TOKEN: preenchida" in report
+    assert "CONTATO_SEC: preenchida" in report
     assert KEY not in result.output + everything_written(root)
 
 
@@ -56,7 +56,7 @@ def test_diagnose_works_with_broken_configuration(root):
 
 
 def test_failure_reaches_screen_log_and_last_error(root, monkeypatch):
-    (root / ".env").write_text(f"BRAPI_TOKEN={KEY}\n", "utf-8")
+    (root / ".env").write_text(f"CONTATO_SEC={KEY}\n", "utf-8")
 
     def broken(*_):
         raise RuntimeError(f"falha provocada {KEY}")

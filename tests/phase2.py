@@ -81,7 +81,7 @@ def h15_csv(rows: list[str]) -> bytes:
     return "\n".join(lines).encode()
 
 
-def xlsx(rows: list[list]) -> bytes:
+def xlsx(rows: list[list], name: str = "Planilha") -> bytes:
     """Planilha mínima: textos em sharedStrings, números direto, como o Excel grava."""
     space = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
     texts: list[str] = []
@@ -106,6 +106,25 @@ def xlsx(rows: list[list]) -> bytes:
             f"<worksheet {space}><sheetData>{''.join(lines)}</sheetData></worksheet>",
         )
         archive.writestr("xl/sharedStrings.xml", f"<sst {space}>{shared}</sst>")
+        office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        archive.writestr(
+            "xl/workbook.xml",
+            f'<workbook {space} xmlns:r="{office}"><sheets>'
+            f'<sheet name="{name}" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        )
+        relations = "http://schemas.openxmlformats.org/package/2006/relationships"
+        archive.writestr(
+            "xl/_rels/workbook.xml.rels",
+            f'<Relationships xmlns="{relations}">'
+            f'<Relationship Id="rId1" Type="{office}/worksheet" Target="worksheets/sheet1.xml"/>'
+            f'<Relationship Id="rId2" Type="{office}/sharedStrings" Target="sharedStrings.xml"/>'
+            "</Relationships>",
+        )
+        archive.writestr(
+            "_rels/.rels",
+            f'<Relationships xmlns="{relations}"><Relationship Id="rId1" '
+            f'Type="{office}/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        )
     return target.getvalue()
 
 

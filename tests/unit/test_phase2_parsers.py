@@ -19,8 +19,8 @@ from phase2 import (
 
 from gii.core.config import load_config
 from gii.sources.registry import CONNECTORS, find_source
+from gii.sources.sheets import sheet_rows
 from gii.sources.usa import BLS_SERIES, vintage_date
-from gii.sources.xlsx import first_sheet
 
 
 def connector(root, source_id):
@@ -113,14 +113,21 @@ def test_bls(root):
         parse(root, "bls", "serie_cuur0000sa0", refused)
 
 
-def test_bea(root):
-    data = [
-        {"LineNumber": "1", "TimePeriod": "2026Q3", "DataValue": "2.1"},
-        {"LineNumber": "2", "TimePeriod": "2026Q3", "DataValue": "9"},
+def test_bea_reads_only_the_listed_series(root):
+    lines = [
+        "%SeriesCode,Period,Value",
+        'DPCERX,2026M10,"16,500.1"',
+        "A067RX,2026M10,17000",
+        "A072RC,2026M10,4.6",
+        "DPCERG,2026M10,128.1",
+        "DPCCRG,2026M10,127.5",
+        "OUTRA,2026M10,1",
     ]
-    body = json.dumps({"BEAAPI": {"Results": {"Data": data}}}).encode()
-    found = values(parse(root, "bea", "nipa_t10101", body))
-    assert found == {("bea:t10101-1", date(2026, 7, 1), date(2026, 9, 30)): 2.1}
+    found = values(parse(root, "bea_arquivos", "nipa_mensal", "\r\n".join(lines).encode()))
+    month = date(2026, 10, 1), date(2026, 10, 31)
+    assert found["bea_arquivos:DPCERX", *month] == 16500.1 and len(found) == 5
+    with pytest.raises(ValueError, match="DPCCRG"):
+        parse(root, "bea_arquivos", "nipa_mensal", "\n".join(lines[:5]).encode())
 
 
 def test_fed_board(root):
@@ -142,7 +149,7 @@ def test_philly_keeps_every_vintage(root):
             ["2026:Q1", "#N/A", 103.5],
         ]
     )
-    assert first_sheet(sheet)[2] == ["2026:Q1", "#N/A", "103.5"]
+    assert sheet_rows(sheet)[2] == ["2026:Q1", "#N/A", 103.5]
     parsed = parse(root, "philly_rtdsm", "routputmvqd", sheet)
     table = parsed.tables["vintages"]
     assert [(r.published_at, r.value) for r in table.itertuples()] == [
@@ -183,12 +190,10 @@ def test_cftc_net_positions(root):
 
 def test_plans_have_no_key_and_respect_the_limits(root):
     now = clock_at(2027, 1, 4).now()
-    bls = connector(root, "bls").plan(now, [])
+    bls = connector(root, "bls").plan(now, 2024)
     assert len(bls) == len(BLS_SERIES) <= 25  # limite diário sem cadastro
-    bea = connector(root, "bea").plan(now, [])
-    assert all(t.key_param == "UserID" and "UserID" not in t.params for t in bea)
     for source_id in ("fed_board", "philly_rtdsm", "cftc_cot"):
-        for task in connector(root, source_id).plan(now, []):
+        for task in connector(root, source_id).plan(now, 2024):
             assert task.url.startswith("https://") and "{" not in task.url
 
 

@@ -9,12 +9,19 @@ from gii.core.errors import GiiError
 from gii.sources.bcb import sgs_windows, slug
 from gii.sources.http import InvalidContent, check_content, full_url
 from gii.sources.registry import CONNECTORS, find_source
-from gii.sources.terms import SourceStatus, acknowledge, latest_acks, source_status
+from gii.sources.terms import (
+    SourceStatus,
+    acknowledge,
+    acknowledge_group,
+    latest_acks,
+    pending_group,
+    source_status,
+)
 
 
 def plan(root, source_id, *moment):
     source = find_source(load_config(root).sources, source_id)
-    return CONNECTORS[source_id](source).plan(clock_at(*moment).now(), [])
+    return CONNECTORS[source_id](source).plan(clock_at(*moment).now(), 2024)
 
 
 @pytest.mark.parametrize("today", [date(2026, 12, 31), date(2029, 12, 31), date(2030, 1, 1)])
@@ -30,7 +37,8 @@ def test_sgs_windows_have_no_gap_or_overlap(today):
 
 def test_sgs_plan(root):
     tasks = {t.resource: t for t in plan(root, "bcb_sgs", 2027, 1, 4, 12)}
-    assert len(tasks) == 7 * 4
+    assert len(tasks) == 4 * len(load_config(root).sources.ativas[0].series)
+    assert tasks["sgs_433_2000_2009"].every == "quarter"
     task = tasks["sgs_433_2020_2029"]
     assert task.every == "month"
     assert full_url(task) == (
@@ -45,12 +53,15 @@ def test_sgs_plan(root):
 
 def test_focus_plan(root):
     tasks = {t.resource: t for t in plan(root, "bcb_focus", 2027, 1, 4, 12)}
-    assert len(tasks) == 4 * (1 + 13)
+    assert len(tasks) == (8 + 5) * (1 + 13)  # oito anuais e cinco dos outros serviços
     every = {year: tasks[f"anuais_pib-total_{year}"].every for year in (2015, 2025, 2026, 2027)}
     assert every == {2015: "once", 2025: "once", 2026: "month", 2027: "month"}
     url = full_url(tasks["anuais_pib-total_recente"])
     assert "$filter=Indicador%20eq%20'PIB%20Total'%20and%20Data%20ge%20'2026-11-05'" in url
     assert "+" not in url
+    monthly = full_url(tasks["mensais_ipca_recente"])
+    assert "/ExpectativaMercadoMensais?" in monthly and "Suavizada" not in monthly
+    assert "Suavizada%20eq%20'S'" in full_url(tasks["doze_ipca_2026"])
     assert slug("Câmbio") == "cambio"
 
 
@@ -80,7 +91,7 @@ def test_content_is_checked_by_type(ext, good, bad):
 
 # ------------------------------------------------------------------------- termos
 
-KEY = EnvSettings(keys={"BRAPI_TOKEN": "x"})
+KEY = EnvSettings(keys={"CONTATO_SEC": "x@y.z"})
 NO_KEY = EnvSettings()
 
 
@@ -88,14 +99,11 @@ NO_KEY = EnvSettings()
     ("source_id", "answers", "env", "expected"),
     [
         ("fred_alfred", None, NO_KEY, SourceStatus.BLOCKED),
-        ("cvm_dfp", None, NO_KEY, SourceStatus.OFF),
-        ("cvm_dfp", YES | {"enabled": "no"}, NO_KEY, SourceStatus.OFF),
-        ("cvm_dfp", YES | {"enabled": "yes"}, NO_KEY, SourceStatus.RELEASED),
         ("bcb_sgs", None, NO_KEY, SourceStatus.PENDING),
         ("bcb_sgs", YES | {"storage": "forbidden"}, NO_KEY, SourceStatus.FORBIDDEN),
         ("bcb_sgs", YES | {"storage": "unknown"}, NO_KEY, SourceStatus.FORBIDDEN),
-        ("brapi_br_prices", YES, NO_KEY, SourceStatus.MISSING_KEY),
-        ("brapi_br_prices", YES, KEY, SourceStatus.RELEASED),
+        ("sec_edgar", YES, NO_KEY, SourceStatus.MISSING_KEY),
+        ("sec_edgar", YES, KEY, SourceStatus.RELEASED),
         ("bcb_sgs", YES | {"automation": "no"}, NO_KEY, SourceStatus.MANUAL),
         ("bcb_sgs", YES | {"automation": "unknown"}, NO_KEY, SourceStatus.MANUAL),
         ("bcb_sgs", YES | {"storage": "license_bound"}, NO_KEY, SourceStatus.RELEASED),
@@ -128,8 +136,22 @@ def test_incomplete_or_blocked_acceptance_is_refused(root):
         ("fred_alfred", YES),
         ("bcb_sgs", {"automation": "yes"}),
         ("bcb_sgs", YES | {"storage": "talvez"}),
-        ("cvm_dfp", YES),  # falta dizer se quer ligar
     ):
         with pytest.raises(GiiError):
             acknowledge(state, find_source(catalog, source_id), answers)
     assert state.read("termos") == []
+
+
+def test_group_acceptance_is_one_record_per_open_source(root):
+    clock, sources = clock_at(2027, 1, 4), load_config(root).sources.fontes
+    state = open_state(root, clock)
+    group = pending_group(sources, {})
+    assert {"bcb_sgs", "ibge_sidra", "ocde_cli"} <= {s.id for s in group}
+    assert not {"nefin_factors", "sec_edgar", "b3_cotahist"} & {s.id for s in group}
+    entries = acknowledge_group(state, group)
+    assert len(entries) == len(group) == len(state.read("termos"))
+    acks = latest_acks(state.read("termos"))
+    assert all(source_status(s, acks[s.id], NO_KEY) == SourceStatus.RELEASED for s in group)
+    assert pending_group(sources, acks) == []
+    with pytest.raises(GiiError, match="licença aberta"):
+        acknowledge_group(state, [find_source(load_config(root).sources, "sec_edgar")])

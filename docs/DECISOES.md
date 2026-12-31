@@ -4,6 +4,19 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 
 | Data | Etapa | Decisão ou dúvida | Estado |
 |---|---|---|---|
+| 2026-12-31 | 2.0 Todas | A especificação 2.0 (`docs/02`) passa a valer. As decisões da 0.2.0 abaixo seguem só onde o código continua | aprovada |
+| 2026-12-31 | 2.0 A | `pct` e `z` mantêm o mesmo nome também nas séries com tendência, em que são calculados sobre a variação de 12 meses; o painel diz isso na coluna da escala | feita |
+| 2026-12-31 | 2.0 A | Fontes deixadas de fora: Fed de Chicago (os termos proíbem software), BCE (mostrou verificação de robô), Cboe, JKP, Ipeadata, resultado do Tesouro (RTN), PED, Feds de Atlanta, Cleveland e São Francisco e a pesquisa SPF. Motivo de cada uma em `configs/fontes.yaml` | feita |
+| 2026-12-31 | 2.0 A | BEA: o arquivo de dados abertos é público, mas o `robots.txt` do site pede que robôs não o leiam. O GII baixa dois arquivos por mês, só depois do aceite do usuário | feita |
+| 2026-12-31 | 2.0 A | Um aceite único para o grupo de fontes abertas, com as respostas: automação sim, guarda permanente, uso em modelos sim. Fonte com regra própria continua com aceite individual | feita |
+| 2026-12-31 | 2.0 A | A resposta da IA também é procurada na pasta Downloads, só pelo nome exato `GII_AAAAMMDD_HHMM*.md`, `.json` ou `.txt` | feita |
+| 2026-12-31 | 2.0 A | Servidor local com a ferramenta `gii_atualizar`, que a especificação não lista: o usuário não precisa abrir o GII | feita na entrega D |
+| 2026-12-31 | 2.0 A | A tabela de contas da CVM fica no código (`sources/companies.py`), e não em `configs/` | feita |
+| 2026-12-31 | 2.0 A | Balanços: a captura começa dois anos antes do arquivo de preços mais antigo; sem preços, quatro anos atrás | feita |
+| 2026-12-31 | 2.0 A | Séries antigas do SGS são pedidas de novo a cada trimestre, para pegar revisões | feita |
+| 2026-12-31 | 2.0 A | Pacotes antigos são reduzidos aos 12 mais recentes. Os livros de previsões e de respostas nunca são cortados | feita |
+| 2026-12-31 | 2.0 A | Fonte sem chave não tem cota: o controle de cota mensal saiu | feita |
+| 2026-12-31 | 2.0 A | Teste em tempo simulado: 180 meses, com as datas sempre no dia do mês do pacote | feita |
 | 2026-12-30 | Todas | Seguir a especificação 1.2, com duas fases e ponto de decisão depois da E7 | aprovada |
 | 2026-12-30 | E9 | Testar o primeiro sinal com os fatores do NEFIN, sem fonte paga | aprovada |
 | | E9 | Regra de aprovação: `rigida` ou `moderada` | aberta, decidir antes de registrar o experimento |
