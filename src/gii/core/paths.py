@@ -5,7 +5,7 @@ from pathlib import Path
 
 from gii.core.errors import GiiError, PathOutsideRoot
 
-ROOT_VARIABLE = "GII_ROOT"  # usada só pelos testes, para trabalhar numa pasta de exemplo
+ROOT_VARIABLE = "GII_ROOT"  # usada pelos testes e pela extensão do Claude
 
 
 def without_long_prefix(text: str) -> str:

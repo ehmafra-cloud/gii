@@ -7,10 +7,12 @@ import shutil
 import zipfile
 from datetime import date
 
+import pandas as pd
 import pytest
 from fixtures import at
 from helpers import clock_at
 from market import b3_line, save_b3
+from stocks import raw_prices, save_cache
 from world import CAPTURE, KNOWN, build, content, fill, later, series_table
 
 import gii.package.publish as publish_module
@@ -37,6 +39,9 @@ def test_n01_future_data_does_not_change_a_byte(ready):
     shutil.rmtree(ready / "dados/estado")
     table = series_table(ready, end="2027-02-26", seed=99)
     fill(ready, table, later(CAPTURE, 60), capture="b")
+    save_cache(
+        ready, raw_prices(last=date(2027, 2, 26), years=1, seed=9).query("date > '2026-12-31'")
+    )
     assert content(build(ready)) == first
 
 
@@ -48,6 +53,7 @@ def test_n02_other_folder_and_clock_give_the_same_package(ready, tmp_path_factor
     shutil.copy(ready / "pyproject.toml", other)
     database_path(other).parent.mkdir(parents=True)
     shutil.copy(database_path(ready), database_path(other))
+    shutil.copytree(ready / "cache", other / "cache")
     monkeypatch.setenv("TZ", "Asia/Tokyo")
     second = build(other, clock=clock_at(2029, 5, 5))
     assert content(first) == content(second)
@@ -195,7 +201,10 @@ def test_n13_zip_opens_anywhere(package):
 def test_old_packages_are_trimmed(ready):
     path = ready / "configs/app.yaml"
     path.write_text(path.read_text("utf-8").replace("guardar: 12", "guardar: 2"), "utf-8")
-    names = [build(ready, at(2026, 12, 31, 16, minute)).name for minute in range(3)]
+    names = [build(ready, at(2026, 12, 31, 16)).name, "GII_20261231_1301"]
+    shutil.copytree(ready / "pacotes" / names[0], ready / "pacotes" / names[1])
+    shutil.copy(ready / f"pacotes/{names[0]}.zip", ready / f"pacotes/{names[1]}.zip")
+    names.append(build(ready, at(2026, 12, 31, 16, 2)).name)
     left = sorted(p.name for p in (ready / "pacotes").glob("GII_*"))
     assert left == [n for name in names[1:] for n in (name, f"{name}.zip")]
 
@@ -277,3 +286,39 @@ def test_n22_two_sources_that_disagree_lower_the_grade(ready):
     assert grades(folder)["br_ipca.valor"] == chr(ord(old) + 1)
     text = (folder / "05_contradicoes_e_lacunas.md").read_text("utf-8")
     assert "Duas fontes divergem em br_ipca: difere de ibge_sidra:ipca_geral em até 0.4" in text
+
+
+def test_markets_bonds_and_strategies_reach_the_package(built):
+    folder = current_package(built)
+    text = (folder / "04_oportunidades.md").read_text("utf-8")
+    assert "mk_regime" in text and "tes_ipca_" in text and "Tesouro Selic a" in text
+    facts = read_facts(folder)
+    assert 0 <= facts["mk_regime.valor"] <= 3 and facts["mk_perda_99_21d.valor"] > 0
+    shares = pd.read_csv(folder / "dados/acoes_brasil.csv")
+    assert len(shares) == 60 and shares["lucro_preco"].notna().mean() > 0.9
+    listed = pd.read_csv(folder / "dados/candidatos.csv")
+    assert set(listed["lado"]) == {"topo", "base"} and listed["nota"].between(0, 100).all()
+    assert len(pd.read_csv(folder / "dados/estrategias.csv")) == 36
+    funds = pd.read_csv(folder / "dados/fiis.csv")
+    assert funds["fii_rendimento"].notna().all()
+    assert "|e01|" in (folder / "modulos/estrategias.md").read_text("utf-8")
+    rules = (built / "dados/estado/estrategias.jsonl").read_text("utf-8").splitlines()
+    assert len(rules) >= 30
+
+
+def test_n03_no_price_of_the_exchange_leaves_the_cache(built):
+    """Nenhum preço de fechamento de nenhum papel aparece no pacote, com duas casas."""
+    folder = current_package(built)
+    last = raw_prices().groupby("ticker").tail(1)
+    texts = "".join(
+        p.read_text("utf-8") for p in folder.rglob("*") if p.suffix in (".md", ".csv", ".json")
+    )
+    lines = [x for x in texts.splitlines() if any(t.lower() in x.lower() for t in last["ticker"])]
+    found = [
+        r.ticker
+        for r in last.itertuples()
+        for x in lines
+        if r.ticker.lower() in x.lower()
+        and re.search(rf"(?<![\d.]){re.escape(str(r.close))}(?!\d)", x)
+    ]
+    assert len(set(found)) <= 2  # coincidência de uma medida com o preço

@@ -5,15 +5,17 @@ from datetime import datetime, timedelta
 import streamlit as st
 
 from gii.core.config import ActiveSource
+from gii.core.processes import open_folder, read_progress, start_command
 from gii.package.publish import current_package, read_manifest
 from gii.package.skill import FILE, build_skill
 from gii.reply.beliefs import list_replies
 from gii.reply.inbox import scan
 from gii.report.health import RUN_STATUS, executions
+from gii.server.bundle import FILE as EXTENSION
+from gii.server.bundle import build_bundle
 from gii.sources.price_files import missing_years
 from gii.sources.terms import SourceStatus, current_acks, pending_group, source_status
 from gii.ui.components import Context, empty_state, open_context, run_view, status_badge
-from gii.ui.updater import open_folder, read_progress, start_command
 
 OLD_DAYS = 10
 PROMPT = (
@@ -154,6 +156,22 @@ def render() -> None:
             "Baixar a habilidade para o Claude",
             build_skill(context.root),
             FILE,
+            "application/zip",
+            icon=":material/download:",
+        )
+    with st.expander("Opcional: ligar o Claude direto ao GII", icon=":material/link:"):
+        st.markdown(
+            "Com o aplicativo do Claude **neste computador**, a extensão dispensa baixar e arrastar o "
+            "pacote: o Claude lê, registra a resposta e, se você pedir, atualiza os dados.\n\n"
+            "1. Baixe a extensão abaixo.\n"
+            "2. Dê dois cliques no arquivo, ou arraste-o para as configurações do aplicativo, em "
+            "**Extensões**.\n"
+            "3. Confirme a instalação e peça: *Analise o último pacote do GII.*"
+        )
+        st.download_button(
+            "Baixar a extensão do Claude",
+            build_bundle(context.root),
+            EXTENSION,
             "application/zip",
             icon=":material/download:",
         )

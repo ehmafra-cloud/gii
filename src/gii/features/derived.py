@@ -35,6 +35,7 @@ class Evaluator:
         self._done: dict[str, pd.Series] = {}
         self._used: dict[str, set[str]] = {}
         self._curves: dict[str, pd.DataFrame] = {}
+        self._points: dict[str, list] = {}
         self._flows: pd.DataFrame | None = None
         names = {i.serie for i in catalog.indicadores if i.serie} | {
             GDP,
@@ -84,6 +85,12 @@ class Evaluator:
             raise MissingData(f"sem dados de {series_id}")
         self._asked[-1].add(series_id)
         return pd.Series(frame["value"].to_numpy(), index=pd.DatetimeIndex(frame["valid_end"]))
+
+    def load(self, names: list[str]) -> None:
+        """Várias séries numa consulta só."""
+        wanted = [n for n in names if n not in self._raw]
+        if wanted:
+            self._raw |= asof_many(self.con, wanted, self.known_at)
 
     # ------------------------------------------------------------------- expressão
 
@@ -136,6 +143,21 @@ class Evaluator:
         self._stack[-1].add("tesouro_direto")
         return self._curves[kind]
 
+    def curve_points(self, kind: str) -> tuple[pd.DatetimeIndex, list]:
+        """(prazos em anos, taxas) de cada dia, em ordem de prazo. Título quase vencido não entra."""
+        table = self.curve(kind)
+        if kind not in self._points:
+            maturities = table.columns.to_numpy("datetime64[D]").astype("int64")
+            days = table.index.to_numpy("datetime64[D]").astype("int64")
+            values, found = table.to_numpy(), []
+            for day, row in zip(days, values, strict=True):
+                ok = np.flatnonzero(np.isfinite(row))
+                terms = (maturities[ok] - day) / 365.25
+                first = int(np.searchsorted(terms, 0.1))
+                found.append((terms[first:], row[ok[first:]]))
+            self._points[kind] = found
+        return table.index, self._points[kind]
+
     def flows(self) -> pd.DataFrame:
         self._stack[-1].update(("cvm_informe_diario", "cvm_cadastro"))
         if self._flows is None:
@@ -160,17 +182,18 @@ def together(left: pd.Series, right: pd.Series) -> tuple[pd.Series, pd.Series]:
 
 def _curve(ev: Evaluator, kind: str, years: float) -> pd.Series:
     """Taxa no prazo fixo, por reta entre os vencimentos vizinhos. Fora deles, sem valor."""
-    table = ev.curve(kind)
-    maturities = table.columns.to_numpy("datetime64[D]").astype("int64")
-    values, out = table.to_numpy(), np.full(len(table), np.nan)
-    for n, day in enumerate(table.index.to_numpy("datetime64[D]").astype("int64")):
-        terms = (maturities - day) / 365.25
-        ok = np.isfinite(values[n]) & (terms >= 0.1)
-        if ok.sum() >= 2 and terms[ok][0] <= years <= terms[ok][-1]:
-            out[n] = np.interp(years, terms[ok], values[n][ok])
-        elif ok.any() and np.abs(terms[ok] - years).min() <= 0.25 * years:
-            out[n] = values[n][ok][np.abs(terms[ok] - years).argmin()]  # vencimento vizinho
-    return pd.Series(out, index=table.index).dropna()
+    index, points = ev.curve_points(kind)
+    out = np.full(len(points), np.nan)
+    for n, (terms, rates) in enumerate(points):
+        if not len(terms):
+            continue
+        if len(terms) >= 2 and terms[0] <= years <= terms[-1]:
+            out[n] = np.interp(years, terms, rates)
+        else:
+            near = np.abs(terms - years)
+            if near.min() <= 0.25 * years:
+                out[n] = rates[near.argmin()]  # vencimento vizinho
+    return pd.Series(out, index=index).dropna()
 
 
 def _implied(ev: Evaluator, years: float) -> pd.Series:
@@ -180,11 +203,13 @@ def _implied(ev: Evaluator, years: float) -> pd.Series:
 
 def _focus_year(ev: Evaluator, indicator: str, ahead: int) -> pd.Series:
     """Mediana para o ano da pesquisa mais `ahead`."""
-    parts = []
+    parts, names = [], []
     for name in ids_like(ev.con, f"bcb_focus:{indicator}:", ":mediana", ev.known_at):
+        if re.fullmatch(r"\d{4}", name.split(":")[2]) and name.count(":") == 3:
+            names.append(name)
+    ev.load(names)
+    for name in names:
         year = name.split(":")[2]
-        if not re.fullmatch(r"\d{4}", year) or name.count(":") != 3:
-            continue
         values = ev.raw(name)
         parts.append(values[values.index.year == int(year) - ahead])
     if not parts:

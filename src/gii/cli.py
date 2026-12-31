@@ -15,7 +15,7 @@ from gii.core.config import load_config, load_env
 from gii.core.diagnostics import code_version, describe_error, write_diagnostic
 from gii.core.errors import GiiError
 from gii.core.logs import Kind, log_event, recent_errors, start_logging, stop_logging
-from gii.core.paths import project_root, real_path
+from gii.core.paths import inside, project_root, real_path
 from gii.core.redact import redact
 from gii.data import normalize as normalize_module
 from gii.data.backup import make_backup, purge_source, restore_backup
@@ -27,8 +27,11 @@ from gii.forecast.ledger import read_outcomes, read_predictions
 from gii.forecast.scoring import scoreboard
 from gii.package.publish import current_package
 from gii.package.quiz import build_quiz
+from gii.prices.cache import cached_years, clear, refresh
+from gii.prices.stooq import refresh_us
 from gii.reply.inbox import receive, scan
 from gii.report.verify import run_checks
+from gii.sources.price_files import find_files, price_folders
 from gii.sources.registry import find_source
 from gii.sources.runner import Runner
 from gii.sources.terms import (
@@ -323,6 +326,52 @@ def reply(
     if text := result.correction():
         typer.echo(f"\nCole isto na conversa com a IA:\n\n{text}")
     raise typer.Exit(0 if result.accepted else 1)
+
+
+@app.command()
+def mcp() -> None:
+    """Servidor local para o aplicativo do Claude. A extensão chama este comando sozinha."""
+    from gii.server.app import serve
+
+    serve(_open_state("servidor"))
+
+
+@app.command()
+def extension() -> None:
+    """Grava GII.mcpb, a extensão de um clique, na pasta pacotes."""
+    from gii.server.bundle import FILE, build_bundle
+
+    root = project_root()
+    target = inside(root, f"pacotes/{FILE}")
+    target.parent.mkdir(exist_ok=True)
+    target.write_bytes(build_bundle(root))
+    typer.echo(f"Extensão gravada em {target}")
+
+
+prices = typer.Typer(help="Preços guardados dos arquivos da B3 e do Stooq.", no_args_is_help=True)
+app.add_typer(prices, name="prices")
+
+
+@prices.command("scan")
+def prices_scan() -> None:
+    """Procura os arquivos baixados e lê os que forem novos."""
+    state = _open_state()
+    files = find_files(price_folders(load_config(state.root), load_env(state.root)))
+    report = refresh(state.root, files, typer.echo)
+    us = refresh_us(state.root, files.us)
+    years = cached_years(state.root)
+    typer.echo(
+        f"Anos guardados: {', '.join(map(str, years)) or 'nenhum'}. EUA: {'sim' if us else 'não'}."
+    )
+    for year, why in report.problems.items():
+        typer.echo(f"{year}: {why}")
+    raise typer.Exit(1 if report.problems else 0)
+
+
+@prices.command("clear")
+def prices_clear() -> None:
+    """Apaga os preços guardados pelo GII. Os arquivos que você baixou continuam onde estão."""
+    typer.echo(f"{clear(_open_state().root)} arquivo(s) apagado(s).")
 
 
 AUTHORS = {"regua": "Régua", "maquina": "Máquina", "ia": "IA", "combinada": "Combinada"}

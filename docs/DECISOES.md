@@ -4,6 +4,23 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 
 | Data | Etapa | Decisão ou dúvida | Estado |
 |---|---|---|---|
+| 2026-12-31 | 2.0 C | Arquivo da B3 com linha de largura diferente é consertado, e não recusado: o de 2026 traz um nome com `Â` em dois bytes | feita |
+| 2026-12-31 | 2.0 C | Dividendo extraordinário: a queda do preço vira provento, e não quebra nem desdobramento. Sem isso, Guararapes em 12/2025 apareceria como bonificação de 30% | feita |
+| 2026-12-31 | 2.0 C | Direito de subscrição e marca antiga de bonificação com preço parado não quebram a série. Bonificação de tamanho incomum vale pela quantidade oficial de ações, se o preço concorda | feita |
+| 2026-12-31 | 2.0 C | Bolsa do Brasil = BOVA11, com o fator de mercado do NEFIN antes de 2008, e não um índice próprio: é mais perto do Ibovespa e inclui proventos | feita |
+| 2026-12-31 | 2.0 C | Títulos públicos como classe de ativo saem das taxas do Tesouro Direto: os ETFs de renda fixa não vêm no arquivo da B3 | feita |
+| 2026-12-31 | 2.0 C | Estratégias entre classes: o excesso desconta a dose de risco (beta) da referência. Sem isso, passar tempo fora da bolsa pareceria habilidade | feita |
+| 2026-12-31 | 2.0 C | Estratégia sem variante não recebe a nota máxima do teste local: não dá para ver se é robusta | feita |
+| 2026-12-31 | 2.0 C | E20, E22, E23, E24 e E36 ficam só com a nota da literatura: faltam dados gratuitos ou a regra exige venda a descoberto | feita |
+| 2026-12-31 | 2.0 C | `configs/custos.yaml` foi preenchido com regras gerais de terceiros. LCI e LCA ficaram de fora, porque as fontes divergem | feita |
+| 2026-12-31 | 2.0 C | Ação dos EUA ou do Brasil sem ligação segura com o balanço continua nas estratégias de preço e recebe o alerta `sem balanço ligado` | feita |
+| 2026-12-31 | 2.0 D | Ações dos EUA: a nota vem só da literatura. O Stooq não traz quem saiu da bolsa, e o teste local pareceria melhor do que é | feita |
+| 2026-12-31 | 2.0 D | A extensão do Claude é gerada na hora, com o caminho deste computador. Ela só aponta para o GII instalado | feita |
+| 2026-12-31 | 2.0 D | `gii evidence run` não existe: o teste das estratégias leva segundos e roda em todo pacote | feita |
+| 2026-12-31 | 2.0 D | `gii_atualizar` roda `gii run` em outro processo, só quando o usuário pede na conversa | feita |
+| 2026-12-31 | 2.0 D | `gii_ficha` traz as medidas e as listas do papel. Os 8 trimestres de receita e lucro ficaram de fora desta versão | aberta |
+| 2026-12-31 | 2.0 D | `atualizar_programa.bat`: baixa a versão nova com um duplo clique, para quem usa a pasta do repositório | feita |
+| 2026-12-31 | 2.0 C e D | Um PR só para as duas entregas | feita |
 | 2026-12-31 | 2.0 B | PIB em tempo real em duas etapas (componentes principais e Kalman), e não `DynamicFactorMQ`: erro 4% maior no teste sintético da especificação e centenas de vezes mais rápido, o que permite refazer a previsão em 180 meses do passado a cada pacote | feita |
 | 2026-12-31 | 2.0 B | As trajetórias do modelo conjunto são deslocadas para o centro das previsões do GII (Focus, curva e modelos). A forma e as correlações não mudam. Sem isso, o modelo sozinho levava a Selic a 16% quando a pesquisa dizia 12,75% | feita |
 | 2026-12-31 | 2.0 B | Probabilidade usada = média simples entre história e modelo. O ajuste do peso pelo acerto passado espera o livro de previsões ter casos vencidos | feita |

@@ -16,6 +16,8 @@ from gii.data.asof import last_captures, revised_between
 from gii.data.db import database_path, open_db
 from gii.data.runs import RunResult
 from gii.data.state import State
+from gii.engine.bonds import write_bonds
+from gii.engine.companies import recent_filings, run_strategies
 from gii.engine.forecasts import (
     goals_file,
     machine_predictions,
@@ -24,6 +26,7 @@ from gii.engine.forecasts import (
     write_forecasts,
     write_scoreboard,
 )
+from gii.engine.markets import load_prices, run_market_risk
 from gii.engine.scenarios import (
     run_analogs,
     run_contradictions,
@@ -33,6 +36,8 @@ from gii.engine.scenarios import (
     run_texts,
 )
 from gii.engine.study import Study
+from gii.engine.us_stocks import run_us
+from gii.evidence.live import read_rules, register_rules
 from gii.features.derived import Evaluator
 from gii.features.indicators import build_panel
 from gii.forecast.engine import Forecaster
@@ -111,6 +116,15 @@ def _forecasts(study: Study, tools: Tools) -> None:
     run_forecasts(study, Forecaster(tools.history, study.stamp, models))
 
 
+def _prices(study: Study, tools: Tools) -> None:
+    tools.prices = load_prices(study, tools)
+
+
+def _stocks(study: Study, tools: Tools) -> None:
+    recent_filings(tools.con, study)
+    run_strategies(study, tools.prices)
+
+
 def _revisions(study: Study, tools: Tools) -> None:
     if study.previous:
         study.results["revisoes"] = revised_between(
@@ -123,9 +137,13 @@ STEPS = (
     Step("Previsões", _forecasts),
     Step("PIB em tempo real", lambda s, t: run_nowcast(s, t.nowcast)),
     Step("Diagnósticos da economia", lambda s, t: run_diagnosis(s, t.history)),
-    Step("Cenários", lambda s, t: run_scenarios(s, t.history, t.joint)),
+    Step("Cenários", lambda s, t: run_scenarios(s, t)),
     Step("Textos das previsões", lambda s, t: write_forecasts(s)),
     Step("Épocas parecidas", lambda s, t: run_analogs(s, t.history)),
+    Step("Regime e risco dos mercados", lambda s, t: run_market_risk(s, t.prices), "Mercados"),
+    Step("Renda fixa", lambda s, t: write_bonds(s, t), "Renda fixa"),
+    Step("Balanços, papéis e estratégias", _stocks, "Estratégias"),
+    Step("Ações dos EUA", lambda s, t: run_us(s, t), "Ações dos EUA"),
     Step("Comunicados dos bancos centrais", lambda s, t: run_texts(s, t.con)),
     Step("Contradições", lambda s, t: run_contradictions(s)),
 )
@@ -166,7 +184,7 @@ def build_package(
             "Aceite os termos em Fontes e termos e clique em Atualizar e gerar pacote.",
         )
     known_at = (known_at or state.clock.now()).replace(microsecond=0)
-    progress = Progress(state, len(STEPS) + 5)
+    progress = Progress(state, len(STEPS) + 6)
     with open_db(path) as con:
         progress.step("Lendo os dados")
         evaluator = Evaluator(con, config.indicators, known_at)
@@ -180,6 +198,8 @@ def build_package(
         study = Study(state.root, config, env, known_at, panel, previous)
         study.results["capturas"] = last_captures(con, known_at)
         tools = Tools(con, state, evaluator, History(panel, evaluator, study.today.day))
+        progress.step("Lendo os preços")
+        _guard(study, "Preços", lambda: _prices(study, tools))
         register_all(study)
         progress.step("Conferindo previsões vencidas")
         _guard(study, "Placar", lambda: _resolve(study, tools))
@@ -190,6 +210,8 @@ def build_package(
     folder = _write(study, tools)
     progress.step("Registrando as previsões")
     count = register(state.root, machine_predictions(study))
+    rules = config.strategies.estrategias
+    register_rules(state.root, rules, known_at, read_rules(state.root))
     failed = [g.what for g in study.gaps if g.why.startswith("falhou")]
     message = f"Pacote {study.name} pronto, com {len(study.book.facts)} números. "
     message += f"{count} previsões registradas."

@@ -30,7 +30,13 @@ O que cada número é, como foi calculado e até onde dá para confiar nele.
 - Partição: cinco situações que somam 100%, para os próximos 12 meses. `historia` é a frequência no passado, `modelo` é a parcela de 5.000 trajetórias simuladas e `usada` é a média das duas.
 - Eventos: cada um tem a sua chance, e podem acontecer juntos.
 - "E se": efeito médio do choque sobre as outras variáveis, segundo relações do passado. Não prova causa.
+- Efeito dos cenários (`imp_`): média de duas contas, a reação histórica às variáveis e o que houve em trimestres parecidos. `inconclusivo` quer dizer que elas discordam no sinal: não escolha um lado.
+- Se você discordar das probabilidades, use `gii_cenarios` com as suas. Sem o servidor, a tabela refeita vem no pacote seguinte, no arquivo 07.
 - Épocas parecidas: poucos casos. Olhe a dispersão, e não só a mediana.
+
+## Diagnósticos (`m` com número)
+
+Contas por regra: difusão da atividade, alarme de recessão, ritmo e tendência da inflação, ancoragem das expectativas, juro real contra o neutro, regra de Taylor, impulso de crédito, condições financeiras, estresse, dívida, conta externa, câmbio real, ciclo mundial e China. Cada uma é um ponto de vista, e elas podem discordar. PIB em tempo real: estimativa do trimestre corrente por um fator comum a várias séries mensais, com o que cada dado novo mudou.
 
 ## Mercados
 
@@ -50,4 +56,6 @@ O que cada número é, como foi calculado e até onde dá para confiar nele.
 - **Nota:** chance de a ideia ser real, e não sorte. Junta os estudos publicados (L), o teste nos dados do GII depois de custos (T) e o resultado ao vivo (V). A a partir de 95%, B de 75%, C de 35%, D de 10%, X abaixo disso.
 - "Real" quer dizer um prêmio pequeno e persistente. Mesmo uma estratégia boa vence a referência em um ano só cerca de 2 em cada 3 vezes.
 - **Taxa de base:** em quantos por cento das vezes o grupo escolhido venceu a mediana. Em geral pouco acima de 50%. Diga isso ao usuário.
+- `excesso` das estratégias de ações: acima da média do mesmo universo. Das estratégias entre classes: o que sobra depois de descontar a mesma dose de risco da referência.
+- Nas ações dos EUA, a nota vem só da literatura.
 - Com menos de 10 anos de dados locais, o teste aparece, mas não entra na nota.

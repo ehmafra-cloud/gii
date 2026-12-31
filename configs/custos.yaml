@@ -1,0 +1,14 @@
+# Impostos e custos para o investidor pessoa física. O programa SÓ LÊ este arquivo.
+# Conferido em fontes de terceiros em 31/12/2026, e não no texto da lei: confirme antes de decidir.
+versao: 1
+vigencia: 2026-12-31
+fonte: "Regras gerais da Receita Federal e da B3; confirmar antes de investir"
+renda_fixa: # imposto sobre o ganho, por dias corridos até o resgate
+  - {ate_dias: 180, pct: 22.5}
+  - {ate_dias: 360, pct: 20.0}
+  - {ate_dias: 720, pct: 17.5}
+  - {ate_dias: 100000, pct: 15.0}
+custodia_tesouro_pct: 0.20 # ao ano, sobre o valor
+acoes: {imposto_pct: 15.0, isencao_vendas_mes: 20000, taxa_bolsa_pct: 0.03}
+fiis: {imposto_pct: 20.0, taxa_bolsa_pct: 0.03}
+spread_minimo_pct: 0.05 # diferença entre compra e venda quando o arquivo não traz as duas

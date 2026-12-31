@@ -41,10 +41,14 @@ def _program(target: Path) -> Path:
 @pytest.fixture(scope="session")
 def shared_world(tmp_path_factory) -> Path:
     """Banco com todas as séries do catálogo, feito uma vez."""
+    from stocks import fill_companies, raw_prices, save_cache
     from world import CAPTURE, fill, series_table
 
     base = _program(tmp_path_factory.mktemp("mundo"))
     fill(base, series_table(base), CAPTURE)
+    prices = raw_prices()
+    save_cache(base, prices)
+    fill_companies(base, prices, CAPTURE)
     return base
 
 
@@ -56,7 +60,8 @@ def shared_package(shared_world, tmp_path_factory) -> Path:
     import gii.forecast.engine as engine_module
 
     base = _program(tmp_path_factory.mktemp("pronto"))
-    shutil.copytree(shared_world / "dados", base / "dados")
+    for name in ("dados", "cache"):
+        shutil.copytree(shared_world / name, base / name)
     before, engine_module.BACK_MONTHS = engine_module.BACK_MONTHS, FEW_MONTHS
     try:
         build(base)
@@ -69,7 +74,8 @@ def shared_package(shared_world, tmp_path_factory) -> Path:
 def ready(root, shared_world, monkeypatch) -> Path:
     """Pasta de exemplo com dados e sem pacote."""
     monkeypatch.setattr("gii.forecast.engine.BACK_MONTHS", FEW_MONTHS)
-    shutil.copytree(shared_world / "dados", root / "dados", dirs_exist_ok=True)
+    for name in ("dados", "cache"):
+        shutil.copytree(shared_world / name, root / name, dirs_exist_ok=True)
     return root
 
 
@@ -77,6 +83,6 @@ def ready(root, shared_world, monkeypatch) -> Path:
 def built(root, shared_package, monkeypatch) -> Path:
     """Pasta de exemplo com dados e um pacote."""
     monkeypatch.setattr("gii.forecast.engine.BACK_MONTHS", FEW_MONTHS)
-    for name in ("dados", "pacotes"):
+    for name in ("dados", "pacotes", "cache"):
         shutil.copytree(shared_package / name, root / name, dirs_exist_ok=True)
     return root

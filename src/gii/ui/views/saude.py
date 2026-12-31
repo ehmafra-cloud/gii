@@ -4,6 +4,7 @@ import streamlit as st
 
 from gii.core.diagnostics import code_version, describe_error, write_diagnostic
 from gii.core.logs import recent_errors
+from gii.core.processes import start_command
 from gii.core.redact import redact
 from gii.data.backup import last_backup
 from gii.data.state import moment
@@ -17,7 +18,6 @@ from gii.report.health import (
 from gii.sources.registry import has_connector
 from gii.sources.terms import SourceStatus, current_acks, source_status
 from gii.ui.components import Context, disk_usage, empty_state, open_context, run_view
-from gii.ui.updater import start_command
 
 RUN_KINDS = {
     "update": "Atualização",
