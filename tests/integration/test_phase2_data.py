@@ -173,7 +173,7 @@ def test_capture_from_every_new_source(root):
     sources = {row[0] for row in table(root, "SELECT DISTINCT source_id FROM series")}
     assert sources == {"bls", "bea_arquivos", "fed_board", "philly_rtdsm", "cftc_cot"}
     # N23: o endereço do comunicado muda a cada reunião e é achado na página
-    days = [row[0].isoformat() for row in table(root, "SELECT valid_start FROM texts ORDER BY 1")]
+    days = [row[0].isoformat() for row in table(root, "SELECT ref_date FROM texts ORDER BY 1")]
     assert days == ["2026-10-28", "2026-12-09"]
     for path in (root / "dados").rglob("*"):
         if path.is_file():
