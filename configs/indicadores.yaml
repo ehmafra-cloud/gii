@@ -2,6 +2,7 @@
 # serie: o que a fonte entrega. conta: função ou expressão de features/derived.py.
 # saz: pronto (a fonte já ajusta) | fazer | nao_precisa.  atraso: dias entre o fim do período e a publicação.
 # imp: 1 a 5, disputa de espaço no pacote.  nucleo: sempre no painel.  ciclico: procura pontos de virada.
+# confere: a mesma medida em outra fonte; folga: diferença aceita.
 # conferido: false = nome, unidade ou formato ainda não comparados com a página oficial (confiabilidade até C).
 versao: 1
 blocos:
@@ -35,7 +36,7 @@ indicadores:
   - {id: br_focus_pib_longo, nome: "PIB esperado para daqui a 3 anos (Focus)", conta: 'focus_ano("pib-total", 3)', bloco: br_atividade, un: "%", tipo: taxa, freq: diaria, historico: pesquisa, imp: 3, conferido: true}
   - {id: br_focus_desemprego, nome: "Desemprego esperado para o fim do ano que vem (Focus)", conta: 'focus_ano("taxa-de-desocupacao", 1)', bloco: br_atividade, un: "%", tipo: taxa, freq: diaria, historico: pesquisa, imp: 2, conferido: true}
   # Brasil: inflação
-  - {id: br_ipca, nome: "IPCA", serie: "bcb_sgs:433", bloco: br_inflacao, un: "% ao mês", tipo: taxa_mensal, freq: mensal, saz: fazer, atraso: 12, imp: 5, nucleo: true, conferido: true, sentido: "+ = mais inflação"}
+  - {id: br_ipca, nome: "IPCA", serie: "bcb_sgs:433", bloco: br_inflacao, un: "% ao mês", tipo: taxa_mensal, freq: mensal, saz: fazer, atraso: 12, imp: 5, nucleo: true, conferido: true, sentido: "+ = mais inflação", confere: "ibge_sidra:ipca_geral", folga: 0.011}
   - {id: br_ipca15, nome: "IPCA-15, prévia do mês", serie: "bcb_sgs:7478", bloco: br_inflacao, un: "% ao mês", tipo: taxa_mensal, freq: mensal, saz: fazer, atraso: 0, imp: 3}
   - {id: br_nucleo, nome: "Núcleo do IPCA, média de cinco medidas", conta: 'media("bcb_sgs:4466", "bcb_sgs:16121", "bcb_sgs:16122", "bcb_sgs:27839", "bcb_sgs:28750")', bloco: br_inflacao, un: "% ao mês", tipo: taxa_mensal, freq: mensal, saz: fazer, atraso: 12, imp: 5, nucleo: true}
   - {id: br_ipca_servicos, nome: "IPCA de serviços", serie: "bcb_sgs:10844", bloco: br_inflacao, un: "% ao mês", tipo: taxa_mensal, freq: mensal, saz: fazer, atraso: 12, imp: 5, nucleo: true, conferido: true}
@@ -100,7 +101,7 @@ indicadores:
   - {id: us_pib, nome: "PIB real dos EUA, trimestre anualizado", serie: "bea_arquivos:A191RL", bloco: us_atividade, un: "% ao ano", tipo: taxa, freq: trimestral, saz: pronto, atraso: 28, imp: 5, nucleo: true, atividade: true}
   - {id: us_pib_nivel, nome: "PIB real dos EUA, nível", serie: "philly_rtdsm:routput", bloco: us_atividade, un: "índice", tipo: indice, freq: trimestral, saz: pronto, atraso: 28, imp: 4, nucleo: true, ciclico: true, atividade: true, historico: vintages, conferido: true}
   - {id: us_emprego, nome: "Vagas de trabalho nos EUA", conta: 'emenda("bls:CES0000000001", "philly_rtdsm:employ")', bloco: us_atividade, un: "milhares", tipo: indice, freq: mensal, saz: pronto, atraso: 6, imp: 5, nucleo: true, ciclico: true, atividade: true, conferido: true}
-  - {id: us_desemprego, nome: "Desemprego nos EUA", conta: 'emenda("bls:LNS14000000", "philly_rtdsm:ruc")', bloco: us_atividade, un: "%", tipo: taxa, freq: mensal, saz: pronto, atraso: 6, imp: 5, nucleo: true, ciclico: true, conferido: true, sentido: "+ = mais desemprego"}
+  - {id: us_desemprego, nome: "Desemprego nos EUA", conta: 'emenda("bls:LNS14000000", "philly_rtdsm:ruc")', bloco: us_atividade, un: "%", tipo: taxa, freq: mensal, saz: pronto, atraso: 6, imp: 5, nucleo: true, ciclico: true, conferido: true, sentido: "+ = mais desemprego", confere: "philly_rtdsm:ruc", folga: 0.15}
   - {id: us_subutilizacao, nome: "Desemprego ampliado nos EUA (U-6)", serie: "bls:LNS13327709", bloco: us_atividade, un: "%", tipo: taxa, freq: mensal, saz: pronto, atraso: 6, imp: 2, conferido: true}
   - {id: us_participacao, nome: "Emprego de 25 a 54 anos nos EUA", serie: "bls:LNS12300060", bloco: us_atividade, un: "%", tipo: taxa, freq: mensal, saz: pronto, atraso: 6, imp: 3, conferido: true}
   - {id: us_salarios, nome: "Salário médio por hora nos EUA", serie: "bls:CES0500000003", bloco: us_atividade, un: "US$", tipo: indice, freq: mensal, saz: pronto, atraso: 6, imp: 4, nucleo: true, conferido: true}
@@ -156,7 +157,8 @@ indicadores:
   - {id: gl_servico_divida_brasil, nome: "Peso da dívida privada no Brasil (BIS)", serie: "bis_dados:dsr:BR", bloco: gl_ciclo, un: "% da renda", tipo: taxa, freq: trimestral, atraso: 150, imp: 3}
   - {id: gl_servico_divida_china, nome: "Peso da dívida privada na China (BIS)", serie: "bis_dados:dsr:CN", bloco: gl_ciclo, un: "% da renda", tipo: taxa, freq: trimestral, atraso: 150, imp: 3}
   # Mundo: commodities
-  - {id: gl_petroleo, nome: "Petróleo Brent", serie: "bm_commodities:CRUDE_BRENT", bloco: gl_commodities, un: "US$ por barril", tipo: preco, freq: mensal, historico: mercado, atraso: 3, imp: 5, nucleo: true}
+  - {id: gl_indice_commodities, nome: "Commodities no mundo, média de nove preços", conta: 'indice("bm_commodities:CRUDE_BRENT", "bm_commodities:IRON_ORE", "bm_commodities:COPPER", "bm_commodities:SOYBEANS", "bm_commodities:MAIZE", "bm_commodities:SUGAR_WLD", "bm_commodities:COFFEE_ARABIC", "bm_commodities:ALUMINUM", "bm_commodities:BEEF")', bloco: gl_commodities, un: "índice", tipo: indice, freq: mensal, historico: mercado, atraso: 3, imp: 5, nucleo: true}
+  - {id: gl_petroleo, nome: "Petróleo Brent", serie: "bm_commodities:CRUDE_BRENT", bloco: gl_commodities, un: "US$ por barril", tipo: preco, freq: mensal, historico: mercado, atraso: 3, imp: 5, nucleo: true, confere: "eia_precos:brent", folga: 6}
   - {id: gl_petroleo_dia, nome: "Petróleo Brent, por dia", serie: "eia_precos:brent", bloco: gl_commodities, un: "US$ por barril", tipo: preco, freq: diaria, historico: mercado, imp: 5, nucleo: true, saida: derivado}
   - {id: gl_gas, nome: "Gás natural nos EUA", serie: "eia_precos:gas", bloco: gl_commodities, un: "US$", tipo: preco, freq: diaria, historico: mercado, imp: 2, saida: derivado}
   - {id: gl_minerio, nome: "Minério de ferro", serie: "bm_commodities:IRON_ORE", bloco: gl_commodities, un: "US$ por tonelada", tipo: preco, freq: mensal, historico: mercado, atraso: 3, imp: 5, nucleo: true}

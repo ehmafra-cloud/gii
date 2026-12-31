@@ -16,8 +16,8 @@ LEVEL_1 = {  # arquivo: (título, limite de tokens)
     "00_LEIA_PRIMEIRO": ("Leia primeiro", 2_000),
     "01_painel": ("Painel", 9_000),
     "02_o_que_mudou": ("O que mudou", 3_000),
-    "03_previsoes_e_cenarios": ("Previsões e cenários", 5_000),
-    "04_oportunidades": ("Oportunidades", 3_500),
+    "03_previsoes_e_cenarios": ("Previsões e cenários", 9_500),
+    "04_oportunidades": ("Oportunidades", 5_000),
     "05_contradicoes_e_lacunas": ("Contradições e lacunas", 1_500),
     "07_crencas_e_placar": ("Crenças e placar", 1_000),
 }
@@ -27,6 +27,7 @@ MODULES = {
     "eua": "Estados Unidos em detalhe",
     "mundo": "Mundo em detalhe",
     "juros_brasil": "Juros e renda fixa do Brasil",
+    "cenarios": "Cenários em detalhe",
     "mercados": "Mercados, regime e risco",
     "acoes_brasil": "Ações do Brasil",
     "acoes_eua": "Ações dos EUA",

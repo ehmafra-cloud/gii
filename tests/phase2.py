@@ -3,6 +3,7 @@
 import io
 import json
 import zipfile
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -95,6 +96,9 @@ def xlsx(rows: list[list], name: str = "Planilha") -> bytes:
             if isinstance(value, str):
                 texts.append(value)
                 cells.append(f'<c r="{place}" t="s"><v>{len(texts) - 1}</v></c>')
+            elif isinstance(value, date):
+                serial = (value - date(1899, 12, 30)).days
+                cells.append(f'<c r="{place}" s="1"><v>{serial}</v></c>')
             else:
                 cells.append(f'<c r="{place}"><v>{value}</v></c>')
         lines.append(f'<row r="{number}">{"".join(cells)}</row>')
@@ -118,7 +122,13 @@ def xlsx(rows: list[list], name: str = "Planilha") -> bytes:
             f'<Relationships xmlns="{relations}">'
             f'<Relationship Id="rId1" Type="{office}/worksheet" Target="worksheets/sheet1.xml"/>'
             f'<Relationship Id="rId2" Type="{office}/sharedStrings" Target="sharedStrings.xml"/>'
+            f'<Relationship Id="rId3" Type="{office}/styles" Target="styles.xml"/>'
             "</Relationships>",
+        )
+        archive.writestr(
+            "xl/styles.xml",
+            f'<styleSheet {space}><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/>'
+            "</cellXfs></styleSheet>",
         )
         archive.writestr(
             "_rels/.rels",

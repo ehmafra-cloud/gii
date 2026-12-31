@@ -207,6 +207,14 @@ def _mean(ev: Evaluator, *items) -> pd.Series:
     return table.mean(axis=1)[enough]
 
 
+def _price_index(ev: Evaluator, *items) -> pd.Series:
+    """Média geométrica das variações de vários preços, com pesos iguais. Começa em 100."""
+    table = pd.concat([ev.series(i) for i in items], axis=1)
+    change = np.log(table).diff().mean(axis=1, skipna=True)
+    enough = table.notna().sum(axis=1) >= (len(items) + 1) // 2
+    return 100 * np.exp(change[enough].fillna(0.0).cumsum())
+
+
 def _sum12(ev: Evaluator, item) -> pd.Series:
     return ev.series(item).rolling(12).sum().dropna()
 
@@ -289,6 +297,7 @@ FUNCTIONS: dict[str, Callable] = {
     "focus_ano": _focus_year,
     "focus_12m": _focus_12m,
     "media": _mean,
+    "indice": _price_index,
     "soma12": _sum12,
     "real": _real,
     "pct_pib": _share_of_gdp,

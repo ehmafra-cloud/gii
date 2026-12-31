@@ -214,6 +214,7 @@ código que existe em dados/fatos.csv.
 
 def write_scoreboard(study: Study, state: State) -> None:
     """Arquivo 07: placar dos autores e o que houve com as teses da última análise."""
+    from gii.engine.scenarios import write_ai_scenarios
     from gii.reply.beliefs import judge, last_reply
 
     scores, weight = scoreboard(read_predictions(state.root), read_outcomes(state.root))
@@ -267,3 +268,5 @@ def write_scoreboard(study: Study, state: State) -> None:
         parts = ", ".join(f"{name} {100 * p:.0f}%" for name, p in chances.items())
         lines.append(f"- Cenários de {country} naquela análise: {parts}.")
     study.section("07_crencas_e_placar", 10, "Última análise", "\n".join(lines))
+    if "br" in reply.cenarios:
+        write_ai_scenarios(study, reply.cenarios["br"], f"{received:%Y-%m-%d}")

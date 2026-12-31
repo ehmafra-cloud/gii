@@ -70,7 +70,7 @@ class Arquivos(_Strict):
 
 
 class Pacote(_Strict):
-    tokens_nivel_1: int = Field(default=25_000, ge=5_000)
+    tokens_nivel_1: int = Field(default=30_000, ge=5_000)
     tokens_modulo: int = Field(default=12_000, ge=2_000)
     guardar: int = Field(default=12, ge=2)  # quantos pacotes ficam na pasta
 
@@ -219,6 +219,8 @@ class Indicator(_Strict):
     atividade: bool = False  # sem os meses de 2020 no cálculo dos desvios
     saida: Output = "livre"
     conferido: bool = False
+    confere: str = ""  # a mesma medida em outra fonte: divergir rebaixa a confiabilidade
+    folga: float = Field(default=0.05, gt=0)  # diferença aceita, na unidade do indicador
 
     @model_validator(mode="after")
     def _one_origin(self) -> "Indicator":
@@ -320,6 +322,37 @@ class Shock(_Strict):
         return self
 
 
+CONDITION = r"(?P<fato>[a-z0-9_]+(?:\.[a-z0-9_]+)+) (?P<sinal><=|>=|<|>) (?P<valor>-?\d+(?:\.\d+)?)"
+
+
+class Contradiction(_Strict):
+    """Dois sinais que costumam andar juntos e hoje discordam. O programa não escolhe um lado."""
+
+    id: str = Field(pattern=r"^c\d\d$")
+    nome: str
+    quando: list[str] = Field(min_length=2)  # "br_dolar.d3m > 2", todas ao mesmo tempo
+    explicacoes: str
+    separaria: str  # o dado que resolveria a dúvida
+
+    @field_validator("quando")
+    @classmethod
+    def _readable(cls, value: list[str]) -> list[str]:
+        wrong = [v for v in value if not re.fullmatch(CONDITION, v)]
+        if wrong:
+            raise ValueError(f"condição não reconhecida: {wrong[0]}")
+        return value
+
+
+class ContradictionList(_Strict):
+    versao: int
+    contradicoes: list[Contradiction]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "ContradictionList":
+        _unique([c.id for c in self.contradicoes], "contradição repetida")
+        return self
+
+
 class ScenarioConfig(_Strict):
     versao: int
     brasil: Country
@@ -414,6 +447,7 @@ class Config:
     indicators: IndicatorCatalog
     targets: TargetCatalog
     scenarios: ScenarioConfig
+    contradictions: ContradictionList
 
 
 def load_config(root: Path) -> Config:
@@ -423,6 +457,7 @@ def load_config(root: Path) -> Config:
         indicators=load_yaml(root, "indicadores.yaml", IndicatorCatalog),
         targets=load_yaml(root, "alvos.yaml", TargetCatalog),
         scenarios=load_yaml(root, "cenarios.yaml", ScenarioConfig),
+        contradictions=load_yaml(root, "contradicoes.yaml", ContradictionList),
     )
 
 

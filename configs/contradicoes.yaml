@@ -1,0 +1,134 @@
+# Sinais que costumam andar juntos e hoje discordam. O programa SÓ LÊ este arquivo.
+# quando: todas as condições ao mesmo tempo, com códigos de dados/fatos.csv. m3m e m12m: movimento em desvios.
+versao: 1
+contradicoes:
+  - id: c01
+    nome: "Curva de juros dos EUA invertida, com emprego ainda forte"
+    quando: ["us_inclinacao_3m.valor < 0", "us_emprego.d12m > 1"]
+    explicacoes: "o emprego é o último a virar; prêmio de prazo muito baixo distorce a curva; a economia ficou menos sensível a juro"
+    separaria: "vagas em aberto e pedidos de demissão nos próximos dois meses"
+  - id: c02
+    nome: "Expectativa de inflação sobe, inflação embutida nos títulos cai"
+    quando: ["br_focus_ipca_12m.d3m > 0.1", "br_inflacao_embutida_3a.d3m < -0.1"]
+    explicacoes: "a pesquisa anda devagar; queda do prêmio de risco nos títulos; pouca negociação"
+    separaria: "próximas quatro edições do Focus"
+  - id: c03
+    nome: "Expectativa de inflação cai, inflação embutida nos títulos sobe"
+    quando: ["br_focus_ipca_12m.d3m < -0.1", "br_inflacao_embutida_3a.d3m > 0.1"]
+    explicacoes: "o mercado cobra prêmio fiscal; a pesquisa está atrasada"
+    separaria: "núcleo do IPCA e resultado primário do mês"
+  - id: c04
+    nome: "Atividade do Brasil sobe, mas a maior parte dos componentes não"
+    quando: ["br_ibcbr.m3m > 0.5", "m03_br.valor < 45"]
+    explicacoes: "um setor só, como o agro, puxa o total; ruído do ajuste sazonal"
+    separaria: "indústria, comércio e serviços do próximo mês"
+  - id: c05
+    nome: "Atividade do Brasil cai, com desemprego também em queda"
+    quando: ["br_ibcbr.m3m < -0.5", "br_desemprego.d3m < -0.1"]
+    explicacoes: "o emprego reage com atraso; menos gente procurando trabalho"
+    separaria: "vagas com carteira e renda real"
+  - id: c06
+    nome: "Selic caindo, com juro longo do Brasil subindo"
+    quando: ["br_selic.d3m < 0", "br_juro_pre_5a.d3m > 0.3"]
+    explicacoes: "risco fiscal; dúvida sobre a continuidade dos cortes; juro dos EUA em alta"
+    separaria: "juro real de 10 anos contra o dos EUA"
+  - id: c07
+    nome: "Expectativa de inflação sobe, com atividade em queda"
+    quando: ["br_focus_ipca_12m.d3m > 0.1", "br_ibcbr.m3m < -0.5"]
+    explicacoes: "choque de oferta; repasse do dólar; expectativa atrasada; ruído na atividade"
+    separaria: "composição do próximo IPCA: bens ou serviços"
+  - id: c08
+    nome: "Dólar em alta, com commodities exportadas pelo Brasil também em alta"
+    quando: ["br_dolar.m3m > 0.5", "gl_indice_commodities.m3m > 0.5"]
+    explicacoes: "risco interno pesa mais que o comércio; dólar forte no mundo todo"
+    separaria: "juro real do Brasil e posições em real"
+  - id: c09
+    nome: "Dólar em queda, com commodities também em queda"
+    quando: ["br_dolar.m3m < -0.5", "gl_indice_commodities.m3m < -0.5"]
+    explicacoes: "juro alto no Brasil atrai dinheiro; dólar fraco no mundo"
+    separaria: "diferença de juros entre Brasil e EUA"
+  - id: c10
+    nome: "Juro real alto no Brasil, com crédito acelerando"
+    quando: ["br_juro_real_curto.pct > 70", "br_credito_real.m3m > 0.5"]
+    explicacoes: "crédito direcionado ou consignado, menos sensível à Selic; demora do efeito do juro"
+    separaria: "inadimplência das famílias"
+  - id: c11
+    nome: "Inadimplência sobe, com desemprego em queda"
+    quando: ["br_inadimplencia.d3m > 0.05", "br_desemprego.d3m < -0.1"]
+    explicacoes: "dívida acumulada antes; juro alto no cartão; mudança de regra contábil"
+    separaria: "renda comprometida com dívidas"
+  - id: c12
+    nome: "Dívida pública sobe, com juro longo em queda"
+    quando: ["br_divida_bruta.d12m > 1", "br_juro_real_10a.d3m < -0.3"]
+    explicacoes: "alívio vindo de fora; expectativa de ajuste; prêmio já estava alto demais"
+    separaria: "juro longo dos EUA no mesmo período"
+  - id: c13
+    nome: "Inflação em 12 meses cai, com ritmo recente subindo"
+    quando: ["br_ipca_12m.d3m < -0.1", "br_ipca_r3m.d3m > 0.5"]
+    explicacoes: "saída de meses altos da conta de 12 meses; alimentos ou tarifa num mês só"
+    separaria: "núcleo e difusão do próximo IPCA"
+  - id: c14
+    nome: "Serviços aceleram, com o IPCA cheio desacelerando"
+    quando: ["br_ipca_servicos_r3m.d3m > 0.5", "br_ipca_r3m.d3m < -0.5"]
+    explicacoes: "bens e alimentos mais baratos escondem a inflação interna"
+    separaria: "salários e desemprego"
+  - id: c15
+    nome: "Prêmio de crédito baixo nos EUA, com indicador antecedente em queda"
+    quando: ["us_premio_credito.pct < 30", "gl_cli_eua.d3m < -0.1"]
+    explicacoes: "o crédito está otimista demais; o indicador antecedente falhou em ciclos recentes"
+    separaria: "pedidos de demissão e vagas nos EUA"
+  - id: c16
+    nome: "Prêmio de crédito sobe nos EUA, com emprego firme"
+    quando: ["us_premio_credito.m3m > 0.8", "us_desemprego.d3m <= 0"]
+    explicacoes: "o crédito costuma ver antes; estresse isolado em um setor"
+    separaria: "produção industrial e lucros das empresas"
+  - id: c17
+    nome: "Fed cortando, com juro de 10 anos dos EUA subindo"
+    quando: ["us_juro_3m.d3m < -0.2", "us_juro_10a.d3m > 0.2"]
+    explicacoes: "prêmio de prazo maior; dívida pública; crescimento melhor que o esperado"
+    separaria: "prêmio de prazo do Fed de Nova York"
+  - id: c18
+    nome: "Inflação dos EUA acima da meta, com inflação embutida em queda"
+    quando: ["us_cpi_nucleo_12m.valor > 2.7", "us_inflacao_embutida_5a.d3m < -0.1"]
+    explicacoes: "o mercado vê desaceleração à frente; petróleo mais barato domina a medida"
+    separaria: "núcleo do PCE"
+  - id: c19
+    nome: "Ouro e juro real dos EUA subindo juntos"
+    quando: ["gl_ouro.d3m > 3", "us_juro_real_10a.d3m > 0.15"]
+    explicacoes: "compra de bancos centrais; medo geopolítico ou fiscal, e não de juro"
+    separaria: "risco geopolítico e dívida dos EUA"
+  - id: c20
+    nome: "Petróleo e cobre em direções opostas"
+    quando: ["gl_petroleo.m3m > 0.6", "gl_cobre.m3m < -0.6"]
+    explicacoes: "choque de oferta de petróleo, e não demanda mundial"
+    separaria: "indicador antecedente da China"
+  - id: c21
+    nome: "Cobre em alta, com antecedente da China em queda"
+    quando: ["gl_cobre.m3m > 0.6", "gl_cli_china.d3m < -0.1"]
+    explicacoes: "falta de oferta nas minas; demanda da transição de energia; o antecedente está atrasado"
+    separaria: "minério de ferro, mais ligado à construção chinesa"
+  - id: c22
+    nome: "Fundos muito vendidos em bolsa dos EUA, com crédito tranquilo"
+    quando: ["pos_sp500.pct < 10", "us_premio_credito.pct < 40"]
+    explicacoes: "proteção de carteira, e não aposta de queda; arbitragem com o mercado à vista"
+    separaria: "volatilidade e posições da semana seguinte"
+  - id: c23
+    nome: "Bolsa do Brasil em alta, com saída de fundos de ações"
+    quando: ["at_bolsa_br.d3m > 3", "fun_acoes.valor < 0"]
+    explicacoes: "compra de estrangeiros; o investidor local sai com atraso"
+    separaria: "captação do próximo mês"
+  - id: c24
+    nome: "Bolsa do Brasil em alta, com juro real de 10 anos também em alta"
+    quando: ["at_bolsa_br.d3m > 3", "br_juro_real_10a.d3m > 0.25"]
+    explicacoes: "lucro maior compensa o juro; commodities puxam o índice"
+    separaria: "setores que lideram a alta"
+  - id: c25
+    nome: "Volatilidade baixa na bolsa, com estresse sistêmico alto"
+    quando: ["at_bolsa_br.volpct < 30", "m33_estresse_br.valor > 0.5"]
+    explicacoes: "o problema está em juros ou câmbio; a bolsa ainda não reagiu"
+    separaria: "o segmento que mais puxa o estresse"
+  - id: c26
+    nome: "Incerteza mundial alta, com dólar em queda no Brasil"
+    quando: ["gl_incerteza.pct > 85", "br_dolar.m3m < -0.5"]
+    explicacoes: "o juro alto segura o real; a incerteza é notícia, e ainda não fluxo"
+    separaria: "posições dos fundos em real"

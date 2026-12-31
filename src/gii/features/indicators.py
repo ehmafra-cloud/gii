@@ -33,6 +33,7 @@ class Item:
     turn: tuple[str, pd.Timestamp] | None = None
     twin: str | None = None
     adjusted: bool = False  # o ajuste sazonal é do GII
+    conflict: str = ""  # a outra fonte e o tamanho da diferença
 
     @property
     def ref(self) -> pd.Timestamp:
@@ -86,13 +87,33 @@ def build_panel(
             continue
         sources = tuple(sorted(evaluator.sources(spec.id)))
         spec = spec.model_copy(update={"saida": _strictest(spec, sources, output)})
+        conflict = _conflict(evaluator, spec, values)
         for item in _expand(spec, values, sources):
+            item.conflict = conflict
             items[item.spec.id] = item
     today = pd.Timestamp(to_local(known_at).date())
     for item in items.values():
         measure(item, today, (seen or {}).get(item.spec.id))
     _find_twins(items)
     return Panel(items, missing, known_at)
+
+
+def _conflict(evaluator: Evaluator, spec: Indicator, values: pd.Series) -> str:
+    """Compara com a segunda fonte nos últimos 12 períodos em comum."""
+    if not spec.confere:
+        return ""
+    try:
+        other = evaluator.raw(spec.confere)
+    except MissingData:
+        return ""
+    if spec.freq == "mensal":  # a outra fonte pode ser diária
+        other = other.resample("ME").mean()
+    mine, other = values.align(other, join="inner")
+    gap = (mine - other).abs().tail(12)
+    if gap.empty or gap.max() <= spec.folga:
+        return ""
+    when = ref_text(gap.idxmax(), spec.freq)
+    return f"difere de {spec.confere} em até {gap.max():.3g} ({when})"
 
 
 def _strictest(spec: Indicator, sources: tuple[str, ...], catalog: dict[str, Source]) -> str:
@@ -213,6 +234,11 @@ def _late(item: Item, today: pd.Timestamp) -> int:
 
 
 def _grade(item: Item) -> str:
+    grade = _own_grade(item)
+    return GRADES[min(GRADES.index(grade) + 1, 3)] if item.conflict else grade
+
+
+def _own_grade(item: Item) -> str:
     spec = item.spec
     days = PERIOD_DAYS[spec.freq]
     if item.late_days > max(2 * days, 10):

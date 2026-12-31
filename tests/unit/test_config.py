@@ -101,4 +101,4 @@ def test_settings_of_the_old_version_still_open(root):
     path = root / "configs/app.yaml"
     old = "boletim: {incluir_carteira: true}\nprecos: {acompanhar: [SPY.US], dias_por_rotina: 30}\n"
     path.write_text(path.read_text("utf-8") + old, "utf-8")
-    assert load_config(root).app.pacote.tokens_nivel_1 == 25_000
+    assert load_config(root).app.pacote.tokens_nivel_1 == 30_000
