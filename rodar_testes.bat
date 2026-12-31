@@ -17,5 +17,5 @@ echo VERMELHO: alguma verificacao falhou. Veja as mensagens acima.
 exit /b 1
 
 :sem_ambiente
-echo Ambiente nao encontrado. Siga a secao 13.1 da especificacao.
+echo Ambiente nao encontrado. Siga o README, parte Preparar o ambiente.
 exit /b 1

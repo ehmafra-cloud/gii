@@ -1,8 +1,10 @@
-"""Tela Saúde dos dados: última verificação, novidades, falhas, atrasos e Atualizar agora."""
+"""Saúde: falhas em português, backup, conferência, diagnóstico e versão."""
 
 import streamlit as st
 
-from gii.core.config import ActiveSource
+from gii.core.diagnostics import code_version, describe_error, write_diagnostic
+from gii.core.logs import recent_errors
+from gii.core.redact import redact
 from gii.data.backup import last_backup
 from gii.data.state import moment
 from gii.report.health import (
@@ -10,113 +12,71 @@ from gii.report.health import (
     current_attempts,
     disk_share,
     executions,
-    lost_weeks,
     source_health,
 )
-from gii.report.weeks import week_name
 from gii.sources.registry import has_connector
-from gii.sources.terms import REASONS, SourceStatus, current_acks, source_status
-from gii.ui.components import (
-    Context,
-    disk_usage,
-    empty_state,
-    explain_box,
-    open_context,
-    run_view,
-    status_badge,
-    trace_panel,
-)
+from gii.sources.terms import SourceStatus, current_acks, source_status
+from gii.ui.components import Context, disk_usage, empty_state, open_context, run_view
 from gii.ui.updater import start_command
-
-OUTCOMES = {
-    "new": "novo",
-    "unchanged": "sem mudança",
-    "not_published": "ainda não publicado",
-    "failed": "falhou",
-    "quota": "parado pela cota",
-}
 
 RUN_KINDS = {
     "update": "Atualização",
+    "package": "Pacote",
     "fetch": "Captura de uma fonte",
     "backup": "Backup",
     "restore": "Restauração",
     "purge": "Expurgo",
     "rebuild": "Banco refeito",
-    "bulletin": "Boletim",
+    "bulletin": "Boletim (versão antiga)",
 }
 
 
-def run_update(context: Context) -> None:
-    before = len(context.state.read("tentativas"))
-    with st.status("Atualizando. A primeira vez pode levar alguns minutos.", expanded=True) as box:
-        line = st.empty()
-        process = start_command(context.root, "update")
-        while process.poll() is None:
-            done = context.state.read("tentativas")[before:]
-            if done:
-                last = done[-1]
-                line.markdown(
-                    f"{len(done)} verificados. Último: `{last['resource']}`, "
-                    f"{OUTCOMES.get(last['outcome'], last['outcome'])}"
-                )
-            context.clock.sleep(1)
-        code = process.returncode
-        label = {
-            0: "Atualização concluída",
-            1: "Atualização com falhas: veja abaixo",
-            3: "Já existe uma atualização em andamento",
-        }.get(code, f"A atualização parou com o código {code}")
-        box.update(label=label, state="complete" if code == 0 else "error")
-    runs = executions(context.state.read("execucoes"), context.clock.now())
-    if runs and runs[0].summary.get("message"):
-        st.info(runs[0].summary["message"], icon=":material/info:")
-
-
-def show_source(context: Context, source: ActiveSource, attempts: list[dict], ack) -> None:
-    status = source_status(source, ack, context.env)
-    health = source_health(attempts, source.id, source.frequencia, context.clock.now())
-    usable = status in (SourceStatus.RELEASED, SourceStatus.MANUAL)
-    with st.container(border=True):
-        name, badge = st.columns([5, 2], vertical_alignment="center")
-        name.markdown(f"**{source.nome}**")
-        with badge:
-            if not usable:
-                kind = "informacao" if status == SourceStatus.OFF else "pendente"
-                status_badge(kind, str(status))
-            elif health.failures_in_a_row:
-                status_badge("erro", f"Falha: {health.failures_in_a_row} seguida(s)")
-            elif health.late:
-                status_badge("atencao", "Atrasada")
-            elif health.last_check:
-                status_badge("concluido", "Em dia")
-            else:
-                status_badge("pendente", "Ainda não verificada")
-        if not usable:
-            st.caption(REASONS[status])
-        check, news = st.columns(2)
-        check.markdown(f"Última verificação: {context.when(health.last_check)}")
-        news.markdown(f"Última novidade: {context.when(health.last_news)}")
-        if health.last_failure:
-            st.text(f"Última falha: {health.last_failure}")  # texto da fonte: sem formatação
-        if health.last_capture_id and st.toggle("Ver a última captura", key=f"ver_{source.id}"):
-            trace_panel(context, source, health.last_capture_id)
-        else:
-            st.caption(source.atribuicao)
-
-
-def run_backup(context: Context) -> None:
-    with st.spinner("Copiando. A primeira vez pode levar alguns minutos."):
-        code = start_command(context.root, "backup").wait()
-    runs = executions(context.state.read("execucoes"), context.clock.now())
-    message = runs[0].summary.get("message", "") if runs else ""
-    if code == 0:
-        st.success(f"Backup concluído: {message}", icon=":material/check_circle:")
+def show_sources(context: Context) -> None:
+    st.header("Fontes")
+    attempts, acks = current_attempts(context.state), current_acks(context.state)
+    rows = []
+    for source in context.config.sources.ativas:
+        status = source_status(source, acks.get(source.id), context.env)
+        if not has_connector(source) or status not in (SourceStatus.RELEASED, SourceStatus.MANUAL):
+            continue
+        health = source_health(attempts, source.id, source.frequencia, context.clock.now())
+        state = "Em dia"
+        if health.failures_in_a_row:
+            state = f"Falhou {health.failures_in_a_row} vez(es)"
+        elif health.late:
+            state = "Atrasada"
+        elif health.last_check is None:
+            state = "Ainda não verificada"
+        rows.append(
+            {
+                "Fonte": source.nome,
+                "Situação": state,
+                "Verificada": context.when(health.last_check),
+                "Novidade": context.when(health.last_news),
+                "Última falha": redact(health.last_failure or "", context.env.secrets),
+            }
+        )
+    if rows:
+        rows.sort(key=lambda r: r["Situação"] == "Em dia")
+        st.dataframe(rows, hide_index=True)
     else:
-        st.error(f"O backup não foi feito. {message}", icon=":material/error:")
+        empty_state("Nenhuma fonte aceita.", "Aceite em Fontes e termos.")
 
 
-def show_space_and_backup(context: Context) -> None:
+def show_errors(context: Context) -> None:
+    st.header("Últimos erros")
+    history = recent_errors(context.root, limit=5)
+    if not history.errors:
+        st.markdown("Nenhum erro registrado.")
+    for number, error in enumerate(history.errors):
+        with st.expander(redact(error.get("event", "erro"), context.env.secrets)):
+            text = redact(describe_error(error), context.env.secrets)
+            st.code(text, language="text", wrap_lines=True)
+            if number == 0:
+                st.caption("Este é o mais recente.")
+
+
+def show_backup(context: Context) -> None:
     st.header("Espaço e backup")
     limit = context.config.app.captura.limite_disco_gb
     used = disk_usage(str(context.root))
@@ -125,72 +85,78 @@ def show_space_and_backup(context: Context) -> None:
     if not context.env.backup_dir:
         empty_state(
             "Backup não configurado.",
-            "Escreva GII_BACKUP_DIR= e uma pasta fora do GII no arquivo .env. "
-            "O passo a passo está no README.",
+            "Escreva GII_BACKUP_DIR= e uma pasta fora do GII no arquivo .env.",
         )
         return
     last = last_backup(context.state.read("backups"))
     st.markdown(f"Último backup: {context.when(moment(last)) if last else 'nunca'}")
-    st.text(f"Pasta: {context.env.backup_dir}")
     if st.button("Fazer backup agora", icon=":material/backup:"):
-        run_backup(context)
+        with st.spinner("Copiando."):
+            code = start_command(context.root, "backup").wait()
+        runs = executions(context.state.read("execucoes"), context.clock.now())
+        message = runs[0].summary.get("message", "") if runs else ""
+        (st.success if code == 0 else st.error)(message or "Terminado.")
+
+
+def show_tools(context: Context) -> None:
+    st.header("Conferência e suporte")
+    left, right = st.columns(2)
+    if left.button("Conferir tudo", icon=":material/fact_check:", width="stretch"):
+        with st.spinner("Conferindo."):
+            code = start_command(context.root, "verify").wait()
+        found = sorted((context.root / "logs").glob("verificacao_*.md"))
+        if found:
+            (st.success if code == 0 else st.warning)("Conferência terminada.")
+            st.markdown(found[-1].read_text("utf-8"))
+    if right.button("Gerar diagnóstico", icon=":material/description:", width="stretch"):
+        path = write_diagnostic(context.root, context.clock)
+        st.success(f"Gravado em logs/{path.name}. Não contém chaves: pode colar numa conversa.")
+        st.code(path.read_text("utf-8"), language="markdown", wrap_lines=True)
+
+
+def show_help(context: Context) -> None:
+    with st.expander("Atualização automática (desligada)", icon=":material/schedule:"):
+        st.markdown(
+            "O GII só trabalha quando você pede. Se quiser uma rotina semanal, crie uma tarefa no "
+            "Agendador de Tarefas do Windows que rode o arquivo `atualizar_dados.bat`."
+        )
+    with st.expander("Dados da versão antiga", icon=":material/history:"):
+        found = [n for n in ("dados/carteira", "resultados") if (context.root / n).is_dir()]
+        if found:
+            st.markdown(
+                f"As pastas {' e '.join(f'`{n}`' for n in found)} vieram da versão 0.2.0. O "
+                "programa não as usa mais. Se não quiser guardá-las, apague pelo Explorador."
+            )
+        else:
+            st.markdown("Não há nada da versão antiga nesta pasta.")
+    st.caption(f"Versão {code_version(context.root)}")
 
 
 def render() -> None:
     context = open_context()
-    st.title("Saúde dos dados")
-    st.markdown("O que foi verificado, o que mudou e o que falhou em cada fonte.")
-    if st.button("Atualizar agora", icon=":material/refresh:"):
-        run_update(context)
-
-    attempts = current_attempts(context.state)
-    acks = current_acks(context.state)
-    st.header("Fontes")
-    for source in context.config.sources.fontes:
-        if has_connector(source):
-            show_source(context, source, attempts, acks.get(source.id))
-
-    lost = lost_weeks(context.state.read("tentativas"), context.clock.now())
-    if lost:
-        st.markdown(
-            ":material/warning: **Semanas perdidas**, sem nenhuma verificação: "
-            + ", ".join(week_name(week) for week in lost[-10:])
-        )
-    show_space_and_backup(context)
-
+    st.title("Saúde")
+    show_sources(context)
+    show_errors(context)
+    show_backup(context)
+    show_tools(context)
     st.header("Últimas execuções")
     runs = executions(context.state.read("execucoes"), context.clock.now())[:10]
-    if not runs:
-        empty_state(
-            "Nenhuma execução até agora.",
-            "Aceite os termos de uma fonte e clique em Atualizar agora.",
-        )
-    else:
+    if runs:
         st.dataframe(
             [
                 {
                     "Início": context.when(run.started),
                     "O quê": RUN_KINDS.get(run.kind, run.kind),
                     "Resultado": RUN_STATUS.get(run.status, run.status),
-                    **{
-                        label.capitalize(): (run.summary.get("outcomes") or {}).get(name, 0)
-                        for name, label in OUTCOMES.items()
-                    },
+                    "Resumo": run.summary.get("message", ""),
                 }
                 for run in runs
             ],
             hide_index=True,
         )
-
-    explain_box(
-        "O funcionamento da captura, fonte por fonte.",
-        "Verificação é a última consulta que deu certo; novidade é a última que trouxe conteúdo "
-        "diferente. Há atraso quando a verificação passa de 4 dias (fonte diária), 10 (semanal) "
-        "ou 40 (mensal).",
-        "Os registros de tentativas e de execuções, em dados/estado/.",
-        "Verificação em dia não garante que o número da fonte esteja certo. Compare "
-        "com o site de origem quando o número for importante.",
-    )
+    else:
+        empty_state("Nenhuma execução até agora.", "Use o botão do Painel.")
+    show_help(context)
 
 
-run_view("Saúde dos dados", render)
+run_view("Saúde", render)

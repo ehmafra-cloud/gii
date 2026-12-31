@@ -14,7 +14,7 @@ $py = "pacote\python\python.exe"
 # O GII roda da pasta src, ao lado, e não de uma cópia dentro do Python.
 Set-Content pacote\python\Lib\site-packages\gii.pth "..\..\..\src" -Encoding ascii
 
-git archive --format=zip -o pacote.zip HEAD src configs docs .streamlit pyproject.toml README.md .env.example
+git archive --format=zip -o pacote.zip HEAD src configs docs skill .streamlit pyproject.toml README.md .env.example
 Expand-Archive pacote.zip pacote
 Remove-Item pacote.zip
 Copy-Item .env.example pacote\.env

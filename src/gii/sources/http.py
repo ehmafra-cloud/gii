@@ -2,9 +2,10 @@
 
 import json
 import logging
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 from email.utils import parsedate_to_datetime
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urljoin
 
 import httpx
 from tenacity import RetryCallState, Retrying, stop_after_attempt
@@ -51,11 +52,25 @@ def check_content(ext: str, content: bytes) -> None:
     elif ext in ("zip", "xlsx"):  # a planilha também é um ZIP
         if not content.startswith(b"PK"):
             raise InvalidContent("a resposta não é um arquivo ZIP")
-    elif ext == "csv":
+    elif ext == "xls":  # formato antigo, ou uma planilha nova com o nome antigo
+        if not content.startswith((b"\xd0\xcf\x11\xe0", b"PK")):
+            raise InvalidContent("a resposta não é uma planilha")
+    elif ext in ("csv", "txt"):
         if content.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"<"):
-            raise InvalidContent("a resposta é uma página, não um CSV")
+            raise InvalidContent("a resposta é uma página, não um arquivo de texto")
+    elif ext == "html":
+        if b"<" not in content[:2000]:
+            raise InvalidContent("a resposta não é uma página")
     else:
         raise ValueError(f"tipo de arquivo desconhecido: {ext}")
+
+
+def find_link(page: str, pattern: str, from_last: int, base: str) -> str:
+    """Endereço completo do link da página que combina com `pattern`."""
+    links = sorted({m for m in re.findall(r'href="([^"]+)"', page) if re.search(pattern, m)})
+    if len(links) <= from_last:
+        raise InvalidContent(f"não achei na página {base} o link do arquivo ({pattern})")
+    return urljoin(base, links[-1 - from_last])
 
 
 class Downloader:
@@ -75,6 +90,21 @@ class Downloader:
         self._last_request: dict[str, float] = {}
 
     def get(self, task: FetchTask, min_interval_s: float) -> FetchResult:
+        """Baixa o recurso. Se o endereço muda, abre a página e segue o link."""
+        if not task.link:
+            return self._get(task, min_interval_s)
+        page = self._get(replace(task, link=""), min_interval_s)
+        if page.response is None or not page.response.is_success:
+            return page
+        try:
+            url = find_link(page.response.text, task.link, task.link_from_last, page.url)
+        except InvalidContent as exc:
+            return replace(page, response=None, error=exc)
+        file = self._get(replace(task, link="", url=url, params={}), min_interval_s)
+        total, elapsed = page.requests + file.requests, page.elapsed_ms + file.elapsed_ms
+        return replace(file, requests=total, elapsed_ms=elapsed)
+
+    def _get(self, task: FetchTask, min_interval_s: float) -> FetchResult:
         url = full_url(task)
         started = self._clock.monotonic()
         count = 0

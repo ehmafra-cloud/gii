@@ -1,9 +1,7 @@
 # Preferências gerais. O programa SÓ LÊ este arquivo.
-# O que é do seu computador (chaves e pasta de backup) fica no arquivo .env.
+# O que é do seu computador (pastas e e-mail de contato) fica no arquivo .env.
 interface: {fuso: America/Sao_Paulo, casas_decimais: 2}
-captura: {limite_disco_gb: 20, avisar_em_pct: 80}
+captura: {limite_disco_gb: 40, avisar_em_pct: 80}
 backup: {avisar_apos_dias: 7}
-boletim: {incluir_carteira: true}          # só percentuais, nunca valores em reais
-precos: {acompanhar: [SPY.US, BOVA11.SA], dias_por_rotina: 30}
-carteira: {minimo_pregoes_correlacao: 60}
-arquivos: {pasta: "C:/dados_bolsa"}         # onde você guarda os arquivos da B3 e do Stooq
+arquivos: {pasta: "C:/dados_bolsa"}         # onde você guarda os arquivos da B3 e do Stooq. A pasta Downloads também vale
+pacote: {tokens_nivel_1: 25000, tokens_modulo: 12000, guardar: 12}

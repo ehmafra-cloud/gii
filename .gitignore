@@ -2,6 +2,9 @@
 /dados/
 /resultados/
 /logs/
+/pacotes/
+/respostas/
+/cache/
 .env
 
 .venv/

@@ -1,0 +1,16 @@
+# Referências dos cenários. O programa SÓ LÊ este arquivo.
+versao: 1
+brasil: {meta_inflacao: 3.0, teto_inflacao: 4.5, folga_limite: 1.0, crescimento_padrao: 2.0, juro_neutro: [4.5, 5.5]}
+eua: {meta_inflacao: 2.0, teto_inflacao: 3.0, folga_limite: 0.75, crescimento_padrao: 1.8, juro_neutro: [0.5, 1.5]}
+fonte: "Brasil: meta contínua de 3%, com tolerância de 1,5 ponto (CMN). EUA: meta de 2% (Fed). Juro neutro real: faixas usadas nas comunicações dos bancos centrais; revisar uma vez por ano"
+vigencia: 2026-12-31
+# Choques do "e se". variavel: nome no modelo conjunto. pontos: soma ao nível; pct: variação em %.
+choques:
+  - {id: petroleo_mais30, nome: "Commodities de energia e petróleo 30% mais caras", variavel: commodities, pct: 30}
+  - {id: commodities_menos20, nome: "Commodities 20% mais baratas", variavel: commodities, pct: -20}
+  - {id: juro_eua_mais1, nome: "Juro curto dos EUA 1 ponto maior", variavel: us_juro_curto, pontos: 1}
+  - {id: juro_eua_menos1, nome: "Juro curto dos EUA 1 ponto menor", variavel: us_juro_curto, pontos: -1}
+  - {id: recessao_eua, nome: "Recessão nos EUA: atividade 3% menor", variavel: us_atividade, pct: -3}
+  - {id: dolar_mais15, nome: "Dólar 15% mais caro no Brasil", variavel: br_dolar, pct: 15}
+  - {id: selic_mais2, nome: "Selic 2 pontos maior", variavel: br_selic, pontos: 2}
+  - {id: estresse_2008, nome: "Prêmio de crédito dos EUA 2 pontos maior, como em 2008", variavel: us_credito, pontos: 2}

@@ -9,23 +9,9 @@ from datetime import date, datetime
 import pandas as pd
 
 from gii.core.config import ActiveSource
-from gii.sources.base import OBSERVATION_COLUMNS, SERIES_COLUMNS, FetchTask, ParsedCapture
-from gii.sources.xlsx import first_sheet
-
-
-def _parsed(
-    scope: str, described: list[tuple], rows: list[tuple], tables: dict | None = None
-) -> ParsedCapture:
-    """described: linhas de SERIES_COLUMNS. rows: (série, início, fim, valor)."""
-    if not rows:
-        raise ValueError("a resposta não trouxe nenhum valor")
-    observations = pd.DataFrame(rows, columns=OBSERVATION_COLUMNS[:-1])
-    observations["published_at"] = pd.NaT
-    for name in ("valid_start", "valid_end"):
-        observations[name] = pd.to_datetime(observations[name])
-    covers = (observations["valid_start"].min().date(), observations["valid_end"].max().date())
-    series = pd.DataFrame(described, columns=SERIES_COLUMNS)
-    return ParsedCapture(scope, covers, series, observations, tables or {})
+from gii.sources.base import FetchTask, ParsedCapture, only_tables, series_capture
+from gii.sources.sheets import sheet_rows, text_of
+from gii.sources.texts import TEXT_COLUMNS, page_text
 
 
 def month_period(year: int, month: int) -> tuple[date, date]:
@@ -47,18 +33,30 @@ class _Usa:
 
 # ---------------------------------------------------------------------------- BLS
 
-BLS_SERIES = {
+BLS_SERIES = {  # até 25 consultas por dia, uma por série
+    "CUSR0000SA0": ("Inflação ao consumidor (CPI-U), com ajuste sazonal", "índice"),
+    "CUSR0000SA0L1E": ("CPI sem alimentos e energia, com ajuste sazonal", "índice"),
+    "CUSR0000SAH1": ("CPI de moradia, com ajuste sazonal", "índice"),
+    "CUSR0000SASLE": ("CPI de serviços sem energia, com ajuste sazonal", "índice"),
+    "CUSR0000SACL1E": ("CPI de bens sem alimentos e energia, com ajuste sazonal", "índice"),
+    "CUSR0000SAF1": ("CPI de alimentos, com ajuste sazonal", "índice"),
+    "WPSFD4": ("Preços ao produtor, demanda final, com ajuste sazonal", "índice"),
     "CUUR0000SA0": ("Inflação ao consumidor (CPI-U), sem ajuste sazonal", "índice"),
     "CUUR0000SA0L1E": ("Inflação sem alimentos e energia, sem ajuste sazonal", "índice"),
     "LNS14000000": ("Desemprego, com ajuste sazonal", "%"),
+    "LNS13327709": ("Desemprego ampliado (U-6), com ajuste sazonal", "%"),
+    "LNS12300060": ("Emprego de 25 a 54 anos sobre a população, com ajuste sazonal", "%"),
     "CES0000000001": ("Empregos fora do campo, com ajuste sazonal", "milhares"),
+    "CES0500000003": ("Salário médio por hora, setor privado, com ajuste sazonal", "US$"),
+    "JTS000000000000000JOL": ("Vagas em aberto (JOLTS), com ajuste sazonal", "milhares"),
+    "JTS000000000000000QUR": ("Taxa de demissões voluntárias (JOLTS), com ajuste", "%"),
 }
 
 
 class BlsConnector(_Usa):
     """API 1.0, sem cadastro: um pedido por série, com os três anos mais recentes."""
 
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
         return [
             FetchTask(
                 self.source_id,
@@ -67,7 +65,7 @@ class BlsConnector(_Usa):
                 f"{self._url}{code}",
                 {},
                 {},
-                "month",
+                "week",  # sai no meio do mês: uma vez por mês poderia chegar com 30 dias de atraso
                 must_contain="REQUEST_SUCCEEDED",
             )
             for code in BLS_SERIES
@@ -91,65 +89,57 @@ class BlsConnector(_Usa):
             # M13 é a média do ano; '-' marca mês sem coleta
             if re.fullmatch(r"M(0[1-9]|1[0-2])", r["period"]) and r["value"].strip("- ")
         ]
-        return _parsed(series_id, [(series_id, name, unit, None, "mensal")], rows)
+        return series_capture(series_id, [(series_id, name, unit, None, "mensal")], rows)
 
 
 # ---------------------------------------------------------------------------- BEA
 
-BEA_LINES = {  # tabela: (frequência, {linha: (nome, unidade)})
-    "T10101": ("Q", {"1": ("PIB real, variação anualizada no trimestre", "% ao ano")}),
-    "T20600": ("M", {"1": ("Renda pessoal, taxa anualizada", "US$ milhões")}),
+BEA_SERIES = {  # código da série: (nome, unidade, frequência)
+    "A191RL": ("PIB real, variação anualizada no trimestre", "% ao ano", "trimestral"),
+    "A191RX": ("PIB real, em dólares encadeados", "US$ milhões", "trimestral"),
+    "DPCERX": ("Consumo real das famílias", "US$ milhões", "mensal"),
+    "A067RX": ("Renda disponível real", "US$ milhões", "mensal"),
+    "A072RC": ("Taxa de poupança das famílias", "%", "mensal"),
+    "DPCERG": ("Índice de preços PCE", "índice", "mensal"),
+    "DPCCRG": ("Índice de preços PCE sem alimentos e energia", "índice", "mensal"),
 }
 
 
 class BeaConnector(_Usa):
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    """Arquivos com todas as tabelas: 'código,período,"valor"'. Lê só as séries da lista."""
+
+    def __init__(self, source: ActiveSource) -> None:
+        super().__init__(source)
+        self._monthly = source.recursos["mensal"]
+
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
+        files = (("nipa_trimestral", self._url), ("nipa_mensal", self._monthly))
         return [
-            FetchTask(
-                self.source_id,
-                f"nipa_{table.lower()}",
-                "json",
-                self._url,
-                {
-                    "method": "GetData",
-                    "DatasetName": "NIPA",
-                    "TableName": table,
-                    "Frequency": frequency,
-                    "Year": "ALL",
-                    "ResultFormat": "JSON",
-                },
-                {},
-                "month",
-                key_param="UserID",
-                must_contain='"DataValue"',
-            )
-            for table, (frequency, _) in BEA_LINES.items()
+            FetchTask(self.source_id, name, "txt", url, {}, {}, "month", must_contain="DPCERG")
+            for name, url in files
         ]
 
     def parse(self, meta: dict, content: bytes) -> ParsedCapture:
-        table = meta["resource"].removeprefix("nipa_").upper()
-        frequency, lines = BEA_LINES[table]
-        data = json.loads(content.decode("utf-8-sig"))["BEAAPI"]["Results"]["Data"]
+        letter, frequency = ("M", "mensal") if "mensal" in meta["resource"] else ("Q", "trimestral")
+        period = month_period if letter == "M" else quarter_period
+        wanted = {code for code, (*_, f) in BEA_SERIES.items() if f == frequency}
+        pattern = re.compile(rf'"?(\w+)"?,"?(\d{{4}}){letter}(\d{{1,2}})"?,"?(-?[\d,.]+)"?\s*$')
         rows = []
-        for item in data:
-            if item["LineNumber"] not in lines:
-                continue
-            year, number = re.fullmatch(r"(\d{4})[QM](\d{1,2})", item["TimePeriod"]).groups()
-            period = quarter_period if frequency == "Q" else month_period
-            value = float(item["DataValue"].replace(",", ""))
-            code = f"{self.source_id}:{table.lower()}-{item['LineNumber']}"
-            rows.append((code, *period(int(year), int(number)), value))
-        described = [
-            (
-                f"{self.source_id}:{table.lower()}-{line}",
-                name,
-                unit,
-                None,
-                "trimestral" if frequency == "Q" else "mensal",
+        for line in io.StringIO(content.decode("utf-8-sig")):
+            match = pattern.match(line)
+            if match and match[1] in wanted:
+                value = float(match[4].replace(",", ""))
+                code = f"{self.source_id}:{match[1]}"
+                rows.append((code, *period(int(match[2]), int(match[3])), value))
+        found = {row[0].partition(":")[2] for row in rows}
+        if wanted - found:
+            raise ValueError(
+                f"faltam séries no arquivo do BEA: {', '.join(sorted(wanted - found))}"
             )
-            for line, (name, unit) in lines.items()
+        described = [
+            (f"{self.source_id}:{code}", *BEA_SERIES[code][:2], None, frequency) for code in found
         ]
-        return _parsed(f"{self.source_id}:{table.lower()}-1", described, rows)
+        return series_capture(f"{self.source_id}:{letter}", sorted(described), rows)
 
 
 # ------------------------------------------------------------------ Fed Board, H.15
@@ -169,22 +159,66 @@ TREASURY_YEARS = {
 }
 
 
+TIPS = {
+    "TIPSY05": ("Juro real dos EUA, 5 anos", "% ao ano"),
+    "TIPSY10": ("Juro real dos EUA, 10 anos", "% ao ano"),
+    "BKEVEN05": ("Inflação embutida, 5 anos", "% ao ano"),
+    "BKEVEN10": ("Inflação embutida, 10 anos", "% ao ano"),
+}
+CREDIT = {
+    "ebp": ("Prêmio de risco de crédito (EBP)", "pontos"),
+    "gz_spread": ("Diferença de juro entre empresas e governo", "pontos"),
+}
+FOMC_LINK = r"/newsevents/pressreleases/monetary\d{8}a\.htm$"
+
+
 class FedBoardConnector(_Usa):
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    parser_version = 2
+
+    def __init__(self, source: ActiveSource) -> None:
+        super().__init__(source)
+        self._more = source.recursos
+
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
+        def task(name: str, ext: str, url: str, every: str, **more) -> FetchTask:
+            return FetchTask(self.source_id, name, ext, url, {}, {}, every, **more)
+
+        page = self._more["fomc"]
         return [
-            FetchTask(
-                self.source_id,
-                "h15_tesouro",
-                "csv",
-                self._url,
-                {},
-                {},
-                "day",
-                must_contain="Time Period",
-            )
+            task("h15_tesouro", "csv", self._url, "day", must_contain="Time Period"),
+            task("juro_real", "csv", self._more["tips"], "week", must_contain="TIPSY10"),
+            task("premio_credito", "csv", self._more["ebp"], "week", must_contain="ebp"),
+            task("fomc_atual", "html", page, "week", link=FOMC_LINK),
+            task("fomc_anterior", "html", page, "week", link=FOMC_LINK, link_from_last=1),
         ]
 
     def parse(self, meta: dict, content: bytes) -> ParsedCapture:
+        kind = meta["resource"]
+        if kind.startswith("fomc"):
+            return self._statement(meta, content)
+        if kind == "juro_real":
+            return dated_columns(self.source_id, content, TIPS, "diaria")
+        if kind == "premio_credito":
+            return dated_columns(self.source_id, content, CREDIT, "mensal")
+        return self._yields(content)
+
+    def _statement(self, meta: dict, content: bytes) -> ParsedCapture:
+        day = re.search(r"monetary(\d{8})a", meta["url"])
+        if not day:
+            raise ValueError("o endereço do comunicado do Fed não traz a data")
+        text = page_text(content.decode("utf-8", "replace"))
+        start = re.search(r"For release at[^\n]*\n", text)
+        text = text[start.end() :] if start else text
+        end = re.search(r"For media inquiries|Implementation Note issued|Last Update", text)
+        text = text[: end.start()].strip() if end else text.strip()
+        if len(text) < 200:
+            raise ValueError("o comunicado do Fed veio sem texto")
+        row = pd.DataFrame(
+            [("fomc", pd.Timestamp(day[1]).date(), "Comunicado do Fed", text)], columns=TEXT_COLUMNS
+        )
+        return only_tables(f"{self.source_id}:{meta['resource']}", texts=row)
+
+    def _yields(self, content: bytes) -> ParsedCapture:
         lines = list(csv.reader(io.StringIO(content.decode("utf-8-sig"))))
         top = next((n for n, line in enumerate(lines) if line and line[0] == "Time Period"), None)
         if top is None:
@@ -215,7 +249,35 @@ class FedBoardConnector(_Usa):
             )
             for name in columns.values()
         ]
-        return _parsed(self.source_id, described, rows)
+        return series_capture(self.source_id, described, rows)
+
+
+def dated_columns(
+    source_id: str, content: bytes, wanted: dict[str, tuple[str, str]], frequency: str
+) -> ParsedCapture:
+    """CSV com linhas de aviso no começo, uma coluna de data e uma coluna por série."""
+    lines = list(csv.reader(io.StringIO(content.decode("utf-8-sig"))))
+    top = next((n for n, x in enumerate(lines) if x and x[0].strip().lower() == "date"), None)
+    if top is None:
+        raise ValueError("o arquivo não tem a coluna de data")
+    columns = {name.strip(): n for n, name in enumerate(lines[top])}
+    missing = [name for name in wanted if name not in columns]
+    if missing:
+        raise ValueError(f"faltam colunas: {', '.join(missing)}")
+    data = pd.DataFrame(
+        [line for line in lines[top + 1 :] if len(line) == len(lines[top])], columns=lines[top]
+    )
+    days = pd.to_datetime(data.iloc[:, 0].str.strip(), format="mixed")
+    parts = []
+    for name in wanted:
+        values = pd.to_numeric(data.iloc[:, columns[name]].str.strip(), errors="coerce")
+        start = days.dt.to_period("M").dt.start_time if frequency == "mensal" else days
+        end = start + pd.offsets.MonthEnd(0) if frequency == "mensal" else days
+        part = pd.DataFrame({"s": f"{source_id}:{name}", "a": start, "b": end, "v": values})
+        parts.append(part.dropna(subset=["v"]))
+    described = [(f"{source_id}:{n}", *about, None, frequency) for n, about in wanted.items()]
+    rows = pd.concat(parts, ignore_index=True).to_numpy().tolist()
+    return series_capture(f"{source_id}:{next(iter(wanted))}", described, rows)
 
 
 def _term(name: str) -> str:
@@ -229,6 +291,11 @@ def _term(name: str) -> str:
 PHILLY_FILES = {  # arquivo: (prefixo das colunas, nome, unidade, frequência)
     "routputMvQd": ("ROUTPUT", "PIB real dos EUA", "US$ bilhões, base varia", "trimestral"),
     "pcpiMvMd": ("PCPI", "Inflação ao consumidor (CPI)", "índice, base varia", "mensal"),
+    "pcpixMvMd": ("PCPIX", "CPI sem alimentos e energia", "índice, base varia", "mensal"),
+    "iptMvMd": ("IPT", "Produção industrial", "índice, base varia", "mensal"),
+    "employMvMd": ("EMPLOY", "Empregos fora do campo", "milhares", "mensal"),
+    "rucQvMd": ("RUC", "Desemprego", "%", "mensal"),
+    "hstartsMvMd": ("HSTARTS", "Início de construção de casas", "milhares, taxa anual", "mensal"),
 }
 
 
@@ -246,7 +313,7 @@ def vintage_date(label: str, prefix: str) -> date | None:
 class PhillyConnector(_Usa):
     """Cada coluna da planilha é a série inteira como publicada naquele mês."""
 
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
         return [
             FetchTask(
                 self.source_id,
@@ -263,7 +330,7 @@ class PhillyConnector(_Usa):
     def parse(self, meta: dict, content: bytes) -> ParsedCapture:
         file = next(name for name in PHILLY_FILES if name.lower() == meta["resource"])
         prefix, name, unit, frequency = PHILLY_FILES[file]
-        sheet = first_sheet(content)
+        sheet = [[text_of(cell) for cell in row] for row in sheet_rows(content)]
         header = sheet[0]
         dates = {n: vintage_date(text, prefix) for n, text in enumerate(header)}
         dates = {n: day for n, day in dates.items() if day}
@@ -287,7 +354,7 @@ class PhillyConnector(_Usa):
         latest = [v for v in versions if v[3] == max(dates.values())]
         rows = [(series, start, end, value) for series, start, end, _, value in latest]
         described = [(series_id, name, unit, None, frequency)]
-        return _parsed(series_id, described, rows, {"vintages": table})
+        return series_capture(series_id, described, rows, {"vintages": table})
 
 
 # --------------------------------------------------------------------------- CFTC
@@ -314,7 +381,7 @@ COT_GROUPS = {  # nome no GII: (coluna comprada, coluna vendida, descrição)
 class CftcConnector(_Usa):
     """Relatório de futuros financeiros (TFF), só futuros."""
 
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
         codes = ",".join(f"'{code}'" for code in COT_MARKETS)
         fields = [name for long, short, _ in COT_GROUPS.values() for name in (long, short)]
         columns = [
@@ -363,4 +430,4 @@ class CftcConnector(_Usa):
                     None,
                     "semanal",
                 )
-        return _parsed(self.source_id, list(described.values()), rows)
+        return series_capture(self.source_id, list(described.values()), rows)

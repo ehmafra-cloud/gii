@@ -19,7 +19,18 @@ from gii.data.state import State
 from gii.report.health import executions
 from gii.sources.terms import current_acks, source_status
 
-PACKAGES = ("streamlit", "pandas", "numpy", "duckdb", "pydantic", "plotly", "httpx", "typer")
+PACKAGES = (
+    "streamlit",
+    "pandas",
+    "numpy",
+    "duckdb",
+    "pydantic",
+    "scipy",
+    "statsmodels",
+    "pyarrow",
+    "httpx",
+    "typer",
+)
 
 
 def code_version(root: Path) -> str:
@@ -83,10 +94,10 @@ def build_diagnostic(root: Path, clock: Clock) -> str:
         config = load_config(root)
         counts = {
             state: sum(source.situacao == state for source in config.sources.fontes)
-            for state in ("ativa", "opcional", "manual", "bloqueada")
+            for state in ("ativa", "manual", "bloqueada")
         }
         lines.append(
-            f"- Catálogo: {counts['ativa']} fontes ativas, {counts['opcional']} opcionais, "
+            f"- Catálogo: {counts['ativa']} fontes ativas, "
             f"{counts['manual']} manuais, {counts['bloqueada']} bloqueadas"
         )
         app = config.app

@@ -37,7 +37,7 @@ class SourceStatus(StrEnum):
     BY_HAND = "Você baixa"
     PENDING = "Pendente"
     FORBIDDEN = "Impedida pelos termos"
-    MISSING_KEY = "Falta a chave"
+    MISSING_KEY = "Falta o contato"
     MANUAL = "Só manual"
     RELEASED = "Liberada"
 
@@ -48,18 +48,13 @@ REASONS = {
     SourceStatus.OFF: "Fonte opcional que você não ligou.",
     SourceStatus.PENDING: "Falta o seu aceite, ou a página dos termos mudou de endereço.",
     SourceStatus.FORBIDDEN: "Você respondeu que não pode, ou não sabe se pode, guardar os dados.",
-    SourceStatus.MISSING_KEY: "A chave desta fonte não está no arquivo .env.",
+    SourceStatus.MISSING_KEY: "Opcional: falta o seu e-mail de contato no arquivo .env.",
     SourceStatus.MANUAL: "Só captura quando você pede, com: gii fetch",
     SourceStatus.RELEASED: "Entra em toda atualização.",
 }
 
 
 def reason(source: Source, status: SourceStatus) -> str:
-    if isinstance(source, ActiveSource) and source.consulta == "na_hora":
-        if status == SourceStatus.RELEASED:
-            return "Consultada só quando você abre a Carteira. Nada é gravado."
-        if status == SourceStatus.FORBIDDEN:
-            return "Você respondeu que o programa não pode consultar, ou não sabe se pode."
     return REASONS[status]
 
 
@@ -71,8 +66,6 @@ def refuse_unavailable(source: Source) -> None:
 
 
 def questions_for(source: ActiveSource) -> dict[str, tuple[str, dict[str, str]]]:
-    if source.consulta == "na_hora":  # nada é guardado nem usado em treino
-        return {"automation": QUESTIONS["automation"]}
     if source.situacao == "opcional":
         return {"enabled": ENABLE_QUESTION, **QUESTIONS}
     return QUESTIONS
@@ -90,6 +83,31 @@ def acknowledge(state: State, source: Source, answers: dict[str, str]) -> dict:
     return state.append(
         "termos", {"source_id": source.id, "terms_url": source.termos_url, **answers}
     )
+
+
+GROUP_ANSWERS = {"automation": "yes", "storage": "permanent", "ml_training": "yes"}
+
+
+def pending_group(sources: list[Source], acks: dict[str, dict]) -> list[ActiveSource]:
+    """Fontes de licença aberta que ainda esperam o aceite."""
+    return [
+        s
+        for s in sources
+        if isinstance(s, ActiveSource)
+        and s.grupo == "aberta"
+        and (acks.get(s.id) or {}).get("terms_url") != s.termos_url
+    ]
+
+
+def acknowledge_group(state: State, sources: list[ActiveSource]) -> list[dict]:
+    """O usuário leu a lista e confirmou todas de uma vez. O registro continua um por fonte."""
+    if any(source.grupo != "aberta" for source in sources):
+        raise GiiError("só fonte de licença aberta pode ser aceita em grupo")
+    entries = []
+    for source in sources:
+        answers = {name: GROUP_ANSWERS.get(name, "yes") for name in questions_for(source)}
+        entries.append(acknowledge(state, source, answers))
+    return entries
 
 
 def latest_acks(records: list[dict]) -> dict[str, dict]:
@@ -111,9 +129,6 @@ def source_status(source: Source, ack: dict | None, env: EnvSettings) -> SourceS
         return SourceStatus.OFF
     if ack is None or ack.get("terms_url") != source.termos_url:
         return SourceStatus.PENDING
-    if source.consulta == "na_hora":
-        allowed = ack.get("automation") == "yes"
-        return SourceStatus.RELEASED if allowed else SourceStatus.FORBIDDEN
     if ack.get("storage") not in ("permanent", "license_bound"):
         return SourceStatus.FORBIDDEN
     if source.chave and not env.has_key(source.chave):

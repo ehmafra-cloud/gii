@@ -12,7 +12,7 @@ STEPS = (
     ("Estilo do código", ["-m", "ruff", "check", "."]),
     ("Formato do código", ["-m", "ruff", "format", "--check", "."]),
     ("Testes automáticos de todas as etapas", ["-m", "pytest", "-q", "--cov"]),
-    ("Atualização com as fontes que você aceitou", ["-m", "gii.cli", "update"]),
+    ("Atualização e pacote com as fontes que você aceitou", ["-m", "gii.cli", "run"]),
     ("Fontes reais", ["-m", "pytest", "-q", "-rs", "-m", "live", "-o", "addopts="]),
     ("Conferência de cada etapa com os seus dados", ["-m", "gii.cli", "verify"]),
 )
