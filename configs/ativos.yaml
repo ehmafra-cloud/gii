@@ -1,0 +1,41 @@
+# Mapa de ativos: cada classe pelo papel da B3 que a acompanha. O programa SÓ LÊ este arquivo.
+# papeis: do preferido ao substituto. A história do substituto é emendada antes do começo do preferido.
+# O valor nunca vai ao pacote: só variações, volatilidade, quedas e posição na história.
+versao: 1
+ativos:
+  - {id: at_bolsa_br, nome: "Bolsa do Brasil (Ibovespa, com proventos)", grupo: bolsa_br, papeis: [BOVA11, BOVV11], fator: nefin}
+  - {id: at_small_br, nome: "Empresas menores do Brasil", grupo: bolsa_br, papeis: [SMAL11]}
+  - {id: at_dividendos_br, nome: "Pagadoras de dividendos do Brasil", grupo: bolsa_br, papeis: [DIVO11]}
+  - {id: at_bancos_br, nome: "Setor financeiro do Brasil", grupo: bolsa_br, papeis: [FIND11]}
+  - {id: at_materiais_br, nome: "Mineração, siderurgia e papel do Brasil", grupo: bolsa_br, papeis: [MATB11]}
+  - {id: at_servicos_publicos_br, nome: "Energia e saneamento do Brasil", grupo: bolsa_br, papeis: [UTLL11, UTIP11]}
+  - {id: at_fiis, nome: "Fundos imobiliários", grupo: imoveis, papeis: [XFIX11], calculado: fiis}
+  # ETFs de renda fixa não vêm no arquivo da B3: estes saem das taxas do Tesouro Direto.
+  - {id: at_selic, nome: "Tesouro Selic", grupo: renda_fixa, papeis: [], calculado: selic}
+  - {id: at_prefixado_2a, nome: "Título prefixado de 2 anos", grupo: renda_fixa, papeis: [], calculado: pre_2a}
+  - {id: at_prefixado_5a, nome: "Título prefixado de 5 anos", grupo: renda_fixa, papeis: [], calculado: pre_5a}
+  - {id: at_ipca_5a, nome: "Título IPCA+ de 5 anos", grupo: renda_fixa, papeis: [], calculado: ipca_5a}
+  - {id: at_ipca_10a, nome: "Título IPCA+ de 10 anos", grupo: renda_fixa, papeis: [], calculado: ipca_10a}
+  - {id: at_debentures, nome: "Crédito de empresas em infraestrutura", grupo: renda_fixa, papeis: [KDIF11, JURO11]}
+  - {id: at_bolsa_eua, nome: "Bolsa dos EUA em reais (S&P 500)", grupo: exterior, papeis: [IVVB11, SPXI11]}
+  - {id: at_nasdaq, nome: "Tecnologia dos EUA em reais (Nasdaq)", grupo: exterior, papeis: [NASD11]}
+  - {id: at_tecnologia, nome: "Gigantes de tecnologia em reais", grupo: exterior, papeis: [TECK11]}
+  - {id: at_semicondutores, nome: "Fabricantes de chips em reais", grupo: exterior, papeis: [CHIP11, BSOX39]}
+  - {id: at_small_eua, nome: "Empresas menores dos EUA em reais", grupo: exterior, papeis: [BIWM39]}
+  - {id: at_mundo, nome: "Bolsas do mundo em reais", grupo: exterior, papeis: [WRLD11, ACWI11, BACW39]}
+  - {id: at_europa, nome: "Bolsas da Europa em reais", grupo: exterior, papeis: [EURP11, BIEU39]}
+  - {id: at_china, nome: "Bolsa da China em reais", grupo: exterior, papeis: [XINA11, BCHI39]}
+  - {id: at_japao, nome: "Bolsa do Japão em reais", grupo: exterior, papeis: [BEWJ39]}
+  - {id: at_coreia, nome: "Bolsa da Coreia do Sul em reais", grupo: exterior, papeis: [BEWY39]}
+  - {id: at_emergentes, nome: "Bolsas de países emergentes em reais", grupo: exterior, papeis: [BIEM39, BEEM39]}
+  - {id: at_tesouro_eua_longo, nome: "Títulos longos do governo dos EUA em reais", grupo: exterior, papeis: [BTLT39]}
+  - {id: at_tesouro_eua_curto, nome: "Títulos curtos do governo dos EUA em reais", grupo: exterior, papeis: [BSHV39, TBIL39]}
+  - {id: at_ouro, nome: "Ouro em reais", grupo: materias, papeis: [GOLD11, BIAU39]}
+  - {id: at_prata, nome: "Prata em reais", grupo: materias, papeis: [BSLV39]}
+  - {id: at_mineradoras_ouro, nome: "Mineradoras de ouro em reais", grupo: materias, papeis: [GDXB39]}
+  - {id: at_mineradoras_cobre, nome: "Mineradoras de cobre em reais", grupo: materias, papeis: [BCPX39]}
+  - {id: at_uranio, nome: "Empresas de urânio em reais", grupo: materias, papeis: [BURA39]}
+  - {id: at_petroleiras, nome: "Petroleiras do mundo em reais", grupo: materias, papeis: [BIYE39]}
+  - {id: at_bitcoin, nome: "Bitcoin em reais", grupo: cripto, papeis: [BITH11, QBTC11, IBIT39]}
+  - {id: at_cripto, nome: "Cesta de criptoativos em reais", grupo: cripto, papeis: [HASH11]}
+  - {id: at_ethereum, nome: "Ethereum em reais", grupo: cripto, papeis: [ETHE11, QETH11]}

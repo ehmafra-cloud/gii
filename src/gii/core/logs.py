@@ -28,9 +28,9 @@ FIELDS = (
     "traceback",
     "hint",
 )
-_NAME = re.compile(r"(\d{4}-\d{2}-\d{2})_(interface|rotina|comando)_\d+\.(log|jsonl)")
+_NAME = re.compile(r"(\d{4}-\d{2}-\d{2})_(interface|rotina|comando|servidor)_\d+\.(log|jsonl)")
 
-Kind = Literal["interface", "rotina", "comando"]
+Kind = Literal["interface", "rotina", "comando", "servidor"]
 
 
 def new_run_id(clock: Clock) -> str:

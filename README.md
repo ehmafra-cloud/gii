@@ -15,6 +15,8 @@ O GII não recomenda comprar nem vender. Ele entrega fatos com código, previsõ
 5. Só na primeira vez: baixe também a **Skill** `gii-analista` e adicione ao Claude, se a sua conta permitir. Ela ensina a IA a ler o pacote.
 6. Salve a resposta da IA na pasta Downloads com o nome que ela indicar. O GII acha sozinho e confere.
 
+**Sem arrastar nada (opcional).** Com o aplicativo do Claude neste computador, instale a extensão que está no **Painel**, em *Opcional: ligar o Claude direto ao GII*. Depois é só pedir: *"Analise o último pacote do GII."* Ela também registra a resposta e, se você pedir, atualiza os dados.
+
 **Preços das ações (opcional).** Na tela **Fontes** há um link para a página oficial da B3. Baixe os arquivos anuais e deixe na pasta Downloads, sem descompactar. O GII não acessa a B3, o Stooq nem o Yahoo: os botões abrem no seu navegador.
 
 ## Instalar sem Python nem Git
@@ -39,6 +41,7 @@ O último comando deve terminar com **VERDE**.
 | Arquivo | O que faz |
 |---|---|
 | `iniciar_gii.bat` | Abre a interface |
+| `atualizar_programa.bat` | Baixa a versão nova do GII e abre o programa |
 | `atualizar_dados.bat` | Atualiza e gera o pacote, sem abrir a tela |
 | `rodar_testes.bat` | Confere o programa |
 | `testar_tudo.bat` | Confere o programa, as fontes e os seus dados, e grava `logs/teste_completo.txt` |
@@ -56,6 +59,8 @@ Rode com `.venv\Scripts\gii <comando>`:
 | `gii fetch <fonte>` | Captura uma fonte agora |
 | `gii rebuild` | Refaz o banco a partir das capturas |
 | `gii backup`, `gii restore <pasta>`, `gii purge <fonte>` | Cópia de segurança; volta dela; apaga uma fonte |
+| `gii prices scan`, `gii prices clear` | Lê os arquivos da B3 baixados; apaga os preços guardados |
+| `gii extension`, `gii mcp` | Grava a extensão do Claude; servidor local que ela usa |
 | `gii verify`, `gii diagnose`, `gii logs --last-error` | Confere seus dados; diagnóstico sem segredos; último erro |
 
 ## Backup

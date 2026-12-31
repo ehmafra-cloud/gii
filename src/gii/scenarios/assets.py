@@ -1,5 +1,6 @@
 """Retorno em 12 meses de cada classe de ativo, no passado e nas trajetórias (seção 9.8)."""
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -188,3 +189,18 @@ def scenario_means(found: list[Impact]) -> pd.DataFrame:
             rows.append(row)
     columns = ["ativo", "cenario", "sensibilidade", "passado", "casos"]
     return pd.DataFrame(rows, columns=columns)
+
+
+def impact_file(found: list, cells: np.ndarray, names: tuple[str, ...]) -> bytes:
+    """interno/impactos.json: 49 quantis do retorno de cada classe em cada cenário."""
+    levels = np.linspace(0.01, 0.99, 49)
+    data = {}
+    for impact in found:
+        if impact.draws is None:
+            continue
+        data[impact.asset.id] = {
+            name: np.quantile(impact.draws[cells == n], levels).round(2).tolist()
+            for n, name in enumerate(names)
+            if (cells == n).sum() >= 20
+        }
+    return json.dumps({"cenarios": list(names), "quantis": data}, sort_keys=True).encode()

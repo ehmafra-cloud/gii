@@ -440,6 +440,92 @@ def load_env(root: Path) -> EnvSettings:
 # ------------------------------------------------------------------------ leitura
 
 
+# -------------------------------------------------------------- configs/ativos.yaml
+
+
+class MarketAsset(_Strict):
+    id: str = Field(pattern=r"^at_[a-z0-9_]+$")
+    nome: str
+    grupo: Literal["bolsa_br", "imoveis", "renda_fixa", "exterior", "materias", "cripto"]
+    papeis: list[str]
+    fator: Literal["", "nefin"] = ""  # série que estica o passado
+    calculado: Literal["", "fiis", "selic", "pre_2a", "pre_5a", "ipca_5a", "ipca_10a"] = ""
+
+
+class AssetMap(_Strict):
+    versao: int
+    ativos: list[MarketAsset]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "AssetMap":
+        _unique([a.id for a in self.ativos], "ativo repetido")
+        return self
+
+
+# ------------------------------------- configs/estrategias.yaml e configs/custos.yaml
+
+Signal = dict[str, float]
+
+
+class Strategy(_Strict):
+    id: str = Field(pattern=r"^e\d\d$")
+    nome: str
+    tipo: Literal["acoes", "fiis", "ativos", "texto"]
+    l_br: int = Field(ge=-1, le=3)
+    l_eua: int = Field(ge=-1, le=3)
+    custo: Literal["baixo", "medio", "alto", "filtro"]
+    ideia: str
+    falha: str
+    sinal: Signal = Field(default_factory=dict)
+    filtro: dict[str, float] = Field(default_factory=dict)  # medida: posição mínima, 0 a 100
+    variantes: list[Signal] = Field(default_factory=list, max_length=5)
+    regra: str = ""
+    versao_regra: int = Field(default=1, ge=1)
+
+    @model_validator(mode="after")
+    def _complete(self) -> "Strategy":
+        if self.tipo in ("acoes", "fiis") and not self.sinal:
+            raise ValueError(f"{self.id}: falta o sinal")
+        if self.tipo == "ativos" and not self.regra:
+            raise ValueError(f"{self.id}: falta a regra")
+        return self
+
+
+class StrategyList(_Strict):
+    versao: int
+    estrategias: list[Strategy]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "StrategyList":
+        _unique([e.id for e in self.estrategias], "estratégia repetida")
+        return self
+
+
+class TaxStep(_Strict):
+    ate_dias: int = Field(gt=0)
+    pct: float = Field(ge=0, le=100)
+
+
+class ShareCosts(_Strict):
+    imposto_pct: float
+    isencao_vendas_mes: float = 0.0
+    taxa_bolsa_pct: float
+
+
+class Costs(_Strict):
+    versao: int
+    vigencia: date
+    fonte: str
+    renda_fixa: list[TaxStep]
+    custodia_tesouro_pct: float
+    acoes: ShareCosts
+    fiis: ShareCosts
+    spread_minimo_pct: float
+
+    def bond_tax(self, days: int) -> float:
+        return next(s.pct for s in self.renda_fixa if days <= s.ate_dias)
+
+
 @dataclass(frozen=True)
 class Config:
     app: AppConfig
@@ -448,6 +534,9 @@ class Config:
     targets: TargetCatalog
     scenarios: ScenarioConfig
     contradictions: ContradictionList
+    assets: AssetMap
+    strategies: StrategyList
+    costs: Costs
 
 
 def load_config(root: Path) -> Config:
@@ -458,6 +547,9 @@ def load_config(root: Path) -> Config:
         targets=load_yaml(root, "alvos.yaml", TargetCatalog),
         scenarios=load_yaml(root, "cenarios.yaml", ScenarioConfig),
         contradictions=load_yaml(root, "contradicoes.yaml", ContradictionList),
+        assets=load_yaml(root, "ativos.yaml", AssetMap),
+        strategies=load_yaml(root, "estrategias.yaml", StrategyList),
+        costs=load_yaml(root, "custos.yaml", Costs),
     )
 
 

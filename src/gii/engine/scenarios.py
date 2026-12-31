@@ -14,7 +14,7 @@ from gii.macro.joint import JointModel
 from gii.package.facts import Column, Origin, Table, number
 from gii.package.texts import compare, quoted
 from gii.scenarios.analogs import alike
-from gii.scenarios.assets import impacts, scenario_means
+from gii.scenarios.assets import impact_file, impacts, scenario_means
 from gii.scenarios.contradictions import evaluate, missing_facts
 from gii.scenarios.families import families
 from gii.scenarios.partition import NAMES, SCENARIOS, partition, whole_percent
@@ -116,7 +116,8 @@ def _write_tails(study: Study, tails: list[Tail]) -> None:
 # ------------------------------------------------------------------------------ cenários
 
 
-def run_scenarios(study: Study, history: History, joint: JointModel | None) -> None:
+def run_scenarios(study: Study, tools) -> None:
+    history, joint = tools.history, tools.joint
     simulation = None
     if joint is not None and joint.ready:
         centers: dict[str, dict] = {}
@@ -137,6 +138,9 @@ def run_scenarios(study: Study, history: History, joint: JointModel | None) -> N
         _write_shocks(study, joint)
     if joint is not None and joint.ready:
         _write_impacts(study, history, joint, simulation)
+        found, place = study.get("impactos"), study.get("particao_br")
+        if found and place is not None and place.cells is not None:
+            tools.private["impactos.json"] = impact_file(found, place.cells, NAMES)
 
 
 def _one_country(study: Study, history: History, simulation, code: str) -> None:

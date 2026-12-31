@@ -5,7 +5,7 @@ if not exist ".venv\Scripts\python.exe" goto sem_ambiente
 if errorlevel 1 goto falhou
 ".venv\Scripts\python.exe" -m ruff format --check .
 if errorlevel 1 goto falhou
-".venv\Scripts\python.exe" -m pytest --cov
+".venv\Scripts\python.exe" -m pytest -n auto --cov
 if errorlevel 1 goto falhou
 echo.
 echo VERDE: todas as verificacoes passaram.

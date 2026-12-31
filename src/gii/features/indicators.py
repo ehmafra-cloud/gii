@@ -255,15 +255,16 @@ def _find_twins(items: dict[str, Item]) -> None:
     for item in items.values():
         blocks.setdefault(item.spec.bloco, []).append(item)
     for group in blocks.values():
-        changes = {
-            i.spec.id: transformed(i).resample("ME").last().diff().tail(120).dropna() for i in group
-        }
+        changes = pd.DataFrame(
+            {
+                i.spec.id: transformed(i).resample("ME").last().diff().tail(120).dropna()
+                for i in group
+            }
+        )
+        alike = changes.corr(min_periods=36)
         ranked = sorted(group, key=lambda i: (not i.spec.nucleo, -i.spec.imp, i.spec.id))
         for n, item in enumerate(ranked):
             for better in ranked[:n]:
-                if better.twin:
-                    continue
-                a, b = changes[item.spec.id].align(changes[better.spec.id], join="inner")
-                if len(a) >= 36 and a.std() > 0 and b.std() > 0 and a.corr(b) > 0.9:
+                if not better.twin and alike.loc[item.spec.id, better.spec.id] > 0.9:
                     item.twin = better.spec.id
                     break
