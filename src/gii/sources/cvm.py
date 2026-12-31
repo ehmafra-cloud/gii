@@ -1,7 +1,6 @@
-"""CVM: informe diário e cadastro, com leitura. DFP, ITR e CDA, se você ligar: só captura."""
+"""CVM, fundos: informe diário e cadastro."""
 
 import io
-import re
 import zipfile
 from datetime import datetime
 
@@ -86,6 +85,7 @@ class _CvmConnector(CaptureOnly):
     def __init__(self, source: ActiveSource) -> None:
         self.source_id = source.id
         self._address = source.acesso
+        self._more = source.recursos
 
     def _zip(self, resource: str, every: str, may_be_missing: bool, **parts: str) -> FetchTask:
         url = self._address
@@ -99,7 +99,7 @@ class DailyReportConnector(_CvmConnector):
 
     parser_version = 1
 
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
         return [
             self._zip(f"inf_diario_{month}", "week" if n < 2 else "month", n < 2, AAAAMM=month)
             for n, month in enumerate(months_back(now, 12))
@@ -127,9 +127,9 @@ class RegistryConnector(_CvmConnector):
 
     parser_version = 1
 
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
         tasks = []
-        for url in re.findall(r"https?://\S+", self._address):
+        for url in (self._address, *self._more.values()):
             name, _, ext = url.rpartition("/")[2].partition(".")
             tasks.append(FetchTask(self.source_id, name, ext, url, {}, {}, "month"))
         return tasks
@@ -150,22 +150,3 @@ class RegistryConnector(_CvmConnector):
         marks = rows["is_fund_of_funds"].str.strip().str.upper()
         rows["is_fund_of_funds"] = marks.map({"S": True, "N": False}).astype("boolean")
         return only_tables(self.source_id, fund_registry=rows)
-
-
-class YearlyConnector(_CvmConnector):
-    """DFP e ITR: ano atual e anterior."""
-
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
-        year = to_local(now).year
-        prefix = self.source_id.removeprefix("cvm_")
-        return [self._zip(f"{prefix}_{y}", "month", True, AAAA=str(y)) for y in (year, year - 1)]
-
-
-class PortfolioConnector(_CvmConnector):
-    """CDA: os três últimos meses encerrados. O mês em curso ainda não existe na fonte."""
-
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
-        return [
-            self._zip(f"cda_{month}", "month", True, AAAAMM=month)
-            for month in months_back(now, 4)[1:]
-        ]

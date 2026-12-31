@@ -176,3 +176,72 @@ def asof_fund_flows(con, since: date, known_at: datetime) -> pd.DataFrame:
     """Por dia e classe: patrimônio, captação menos resgate e patrimônio do dia anterior."""
     values = {"since": since, "known_at": to_db(known_at), "today": to_local(known_at).date()}
     return con.execute(_FUND_FLOWS, values).df()
+
+
+_ASOF_MANY = """
+SELECT o.series_id, o.valid_start, o.valid_end, arg_max(o.value, o.available_at) AS value,
+       min(o.available_at) AS first_known
+FROM observations o SEMI JOIN wanted w ON o.series_id = w.series_id
+WHERE o.available_at <= $known_at AND o.valid_start <= $today
+GROUP BY ALL ORDER BY o.series_id, o.valid_end
+"""
+
+
+def asof_many(con, series_ids: list[str], known_at: datetime) -> dict[str, pd.DataFrame]:
+    """Várias séries de uma vez, como o GII conhecia em `known_at`."""
+    con.register("wanted_ids", pd.DataFrame({"series_id": sorted(set(series_ids))}, dtype="str"))
+    con.execute("CREATE OR REPLACE TEMP TABLE wanted AS SELECT * FROM wanted_ids")
+    values = {"known_at": to_db(known_at), "today": to_local(known_at).date()}
+    data = con.execute(_ASOF_MANY, values).df()
+    con.unregister("wanted_ids")
+    return {name: part.reset_index(drop=True) for name, part in data.groupby("series_id")}
+
+
+def ids_like(con, prefix: str, suffix: str, known_at: datetime) -> list[str]:
+    """Séries com esse começo e esse fim que já tinham algum dado em `known_at`."""
+    query = """
+        SELECT s.series_id FROM series s
+        WHERE starts_with(s.series_id, $prefix) AND ends_with(s.series_id, $suffix)
+          AND EXISTS (SELECT 1 FROM observations o
+                      WHERE o.series_id = s.series_id AND o.available_at <= $known_at)
+        ORDER BY 1
+    """
+    values = {"prefix": prefix, "suffix": suffix, "known_at": to_db(known_at)}
+    return [row[0] for row in con.execute(query, values).fetchall()]
+
+
+def asof_table(con, table: str, known_at: datetime) -> pd.DataFrame:
+    """Última versão conhecida de cada linha de uma tabela própria."""
+    from gii.data.normalize import TABLES
+
+    keys, values = TABLES[table]
+    columns = ", ".join((*keys, *values))
+    query = f"""
+        SELECT {columns} FROM {table} WHERE available_at <= $known_at
+        QUALIFY ROW_NUMBER() OVER (
+          PARTITION BY {", ".join(keys)} ORDER BY available_at DESC, capture_id DESC) = 1
+        ORDER BY {", ".join(keys)}
+    """
+    return con.execute(query, {"known_at": to_db(known_at)}).df()
+
+
+def last_captures(con, known_at: datetime) -> dict[str, datetime]:
+    """Última captura lida de cada fonte."""
+    query = "SELECT source_id, max(captured_at) FROM captures WHERE captured_at <= $k GROUP BY 1"
+    return {s: from_db(t) for s, t in con.execute(query, {"k": to_db(known_at)}).fetchall()}
+
+
+def first_known_after(
+    con, series_ids: list[str], end: date, known_at: datetime, inclusive: bool
+) -> datetime | None:
+    """Primeiro instante em que TODAS as séries já cobriam a data `end`, até `known_at`."""
+    sign = ">=" if inclusive else ">"
+    query = f"""
+        SELECT count(*), max(first_at) FROM (
+          SELECT series_id, min(available_at) AS first_at FROM observations
+          WHERE series_id IN (SELECT unnest($ids)) AND valid_end {sign} $end
+            AND available_at <= $known_at GROUP BY series_id)
+    """
+    values = {"ids": series_ids, "end": end, "known_at": to_db(known_at)}
+    count, instant = con.execute(query, values).fetchall()[0]
+    return from_db(instant) if instant is not None and count == len(series_ids) else None

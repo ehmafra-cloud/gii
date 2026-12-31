@@ -19,7 +19,7 @@ from gii.data.vault import SIDECAR, read_capture
 
 STATE_FOLDER = "dados/estado"
 FOLDERS = ("dados/brutos", STATE_FOLDER, "dados/carteira", "resultados")
-USED_FOLDERS = ("dados", "resultados", "logs")
+USED_FOLDERS = ("dados", "pacotes", "cache", "logs")
 WEEKLY = "estado_semanal"
 SKIPPED = (".lock", ".tmp")
 
@@ -185,7 +185,7 @@ def backed_up_today(state: State) -> bool:
 
 
 def used_bytes(root: Path) -> int:
-    """Espaço ocupado pelos dados, resultados e logs do GII."""
+    """Espaço ocupado pelos dados, pacotes, preços guardados e logs do GII."""
     total = 0
     for name in USED_FOLDERS:
         for path in (root / name).rglob("*"):

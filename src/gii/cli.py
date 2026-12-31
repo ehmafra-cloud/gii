@@ -22,8 +22,12 @@ from gii.data.backup import make_backup, purge_source, restore_backup
 from gii.data.db import BUSY_MESSAGE, DatabaseBusy
 from gii.data.runs import RunResult, locked_run
 from gii.data.state import State
-from gii.report.bulletin import publish_pending, republish
-from gii.report.dossier import REMINDER, build_dossier
+from gii.engine.run import build_package
+from gii.forecast.ledger import read_outcomes, read_predictions
+from gii.forecast.scoring import scoreboard
+from gii.package.publish import current_package
+from gii.package.quiz import build_quiz
+from gii.reply.inbox import receive, scan
 from gii.report.verify import run_checks
 from gii.sources.registry import find_source
 from gii.sources.runner import Runner
@@ -35,12 +39,6 @@ from gii.sources.terms import (
     reason,
     refuse_unavailable,
     source_status,
-)
-from gii.validation.registry import (
-    list_experiments,
-    open_reserved,
-    register,
-    run_development,
 )
 
 
@@ -75,7 +73,7 @@ class _Commands(TyperGroup):
 
 app = typer.Typer(
     cls=_Commands,
-    help="GII: informação rastreável, boletim semanal e carteira.",
+    help="GII: dados econômicos calculados para uma IA interpretar.",
     no_args_is_help=True,
     add_completion=False,
     pretty_exceptions_enable=False,
@@ -84,7 +82,7 @@ app = typer.Typer(
 
 @app.callback()
 def main() -> None:
-    """GII: informação rastreável, boletim semanal e carteira."""
+    """GII: dados econômicos calculados para uma IA interpretar."""
 
 
 @app.command()
@@ -214,7 +212,7 @@ def _finish(result: RunResult, done: str) -> None:
 
 @app.command()
 def backup() -> None:
-    """Copia capturas, registros, carteira e resultados para GII_BACKUP_DIR."""
+    """Copia capturas, registros e resultados para GII_BACKUP_DIR."""
     state = _open_state()
     folder = load_env(state.root).backup_dir
     result = locked_run(
@@ -279,35 +277,96 @@ def purge(fonte: Annotated[str, typer.Argument(help="Nome da fonte, como bcb_sgs
     _finish(locked_run(state, "purge", action), "Expurgo concluído:")
 
 
-@app.command()
-def bulletin(
-    again: Annotated[
-        str, typer.Option("--republish", help="Semana a publicar de novo, como 2027-S03.")
-    ] = "",
-) -> None:
-    """Gera os boletins que faltam, ou uma nova edição de um deles."""
-    state = _open_state()
-    config = load_config(state.root)
-
-    def action() -> RunResult:
-        if again:
-            return RunResult("ok", message=f"publicado {republish(state, config, again)}")
-        done = publish_pending(state, config)
-        return RunResult("ok", message=f"publicado {', '.join(done)}" if done else "nada a gerar")
-
-    _finish(locked_run(state, "bulletin", action), "Boletim:")
+def _package(state: State, root: Path) -> RunResult:
+    return locked_run(
+        state, "package", lambda: build_package(state, load_config(root), load_env(root))
+    )
 
 
 @app.command()
-def dossier(
-    valores: Annotated[
-        bool, typer.Option("--valores", help="Inclui totais em reais, além dos percentuais.")
-    ] = False,
-) -> None:
-    """Grava em resultados/dossies/ um texto para você levar a uma IA."""
+def package() -> None:
+    """Monta um pacote com os dados que já estão no banco, sem baixar nada."""
     state = _open_state()
-    path = build_dossier(state, load_config(state.root), load_env(state.root), with_values=valores)
-    typer.echo(f"Dossiê gravado em: {path}\n{REMINDER}")
+    _finish(_package(state, state.root), "")
+
+
+@app.command()
+def run() -> None:
+    """Faz tudo: lê as respostas novas da IA, atualiza os dados e gera o pacote."""
+    state = _open_state("rotina")
+    root = state.root
+    for received in scan(state):
+        typer.echo(f"{received.file}: {received.text()}")
+    updated = Runner(root, load_config(root), load_env(root), state, Clock()).update()
+    if updated.message:
+        typer.echo(updated.message)
+    if updated.status == "busy":
+        raise typer.Exit(updated.exit_code)
+    _finish(_package(state, root), "")
+
+
+@app.command()
+def reply(
+    arquivo: Annotated[Path | None, typer.Argument(help="Arquivo com a resposta da IA.")] = None,
+) -> None:
+    """Confere a resposta da IA e registra as previsões dela."""
+    state = _open_state()
+    if arquivo is None:
+        found = scan(state)
+        for received in found:
+            typer.echo(f"{received.file}: {received.text()}")
+        if not found:
+            typer.echo("Nenhuma resposta nova na pasta respostas nem na Downloads.")
+        return
+    result = receive(state, real_path(arquivo).read_text("utf-8-sig"), arquivo.name)
+    typer.echo(result.summary())
+    if text := result.correction():
+        typer.echo(f"\nCole isto na conversa com a IA:\n\n{text}")
+    raise typer.Exit(0 if result.accepted else 1)
+
+
+AUTHORS = {"regua": "Régua", "maquina": "Máquina", "ia": "IA", "combinada": "Combinada"}
+
+
+@app.command()
+def score() -> None:
+    """Placar: quem acerta mais entre a régua, a máquina e a IA."""
+    root = project_root()
+    scores, weight = scoreboard(read_predictions(root), read_outcomes(root))
+    if not scores:
+        typer.echo("Nenhuma previsão venceu até agora.")
+        return
+    for item in scores:
+        covered = "" if item.covered is None else f", faixa certa em {item.covered:.0%}"
+        verdict = "" if item.author == "regua" else f": {item.verdict}"
+        typer.echo(f"{AUTHORS[item.author]}: {item.due} vencidas{covered}{verdict}")
+    typer.echo(f"Peso atual da IA na previsão combinada: {weight:.0%}")
+
+
+@app.command()
+def quiz(
+    respostas: Annotated[
+        Path | None, typer.Argument(help="Arquivo com uma resposta por linha, na mesma ordem.")
+    ] = None,
+) -> None:
+    """Quarenta perguntas para medir se a IA lê bem o pacote."""
+    folder = current_package(project_root())
+    if folder is None:
+        raise GiiError("ainda não há pacote", "Rode: gii run")
+    questions = build_quiz(folder)
+    if respostas is None:
+        for number, question in enumerate(questions, 1):
+            typer.echo(f"{number}. {question.text}")
+        return
+    given = real_path(respostas).read_text("utf-8-sig").splitlines()
+    right = 0
+    for number, question in enumerate(questions):
+        answer = given[number].partition(". ")[2] or given[number] if number < len(given) else ""
+        if question.right(answer):
+            right += 1
+        else:
+            typer.echo(f"{number + 1}. {question.text} Certo: {question.answer}. Veio: {answer}")
+    typer.echo(f"{right} de {len(questions)} certas.")
 
 
 @app.command()
@@ -316,53 +375,9 @@ def verify() -> None:
     state = _open_state()
     report = run_checks(state, load_config(state.root), load_env(state.root))
     for check in report.checks:
-        typer.echo(f"{check.stage:4} {check.state:9} {check.name}: {check.detail}")
+        typer.echo(f"{check.stage:7} {check.state:9} {check.name}: {check.detail}")
     typer.echo(f"\n{report.summary()}\nRelatório: {report.path}")
     raise typer.Exit(1 if report.failed else 0)
-
-
-experiments = typer.Typer(help="Experimentos do Laboratório.", no_args_is_help=True)
-app.add_typer(experiments, name="exp")
-_ExperimentId = Annotated[str, typer.Argument(help="Código do experimento, de: gii exp list.")]
-
-
-@experiments.command("list")
-def exp_list() -> None:
-    """Mostra os experimentos registrados."""
-    found = list_experiments(project_root())
-    for experiment in found:
-        typer.echo(f"{experiment.id}  registrado em {experiment.record['registrado_em'][:16]} UTC")
-    if not found:
-        typer.echo("Nenhum experimento registrado.")
-
-
-@experiments.command("register")
-def exp_register() -> None:
-    """Congela configs/experimento.yaml, o código e as capturas atuais."""
-    state = _open_state()
-    experiment = register(state, load_config(state.root), load_env(state.root))
-    typer.echo(f"Registrado: {experiment.id}")
-
-
-@experiments.command("run")
-def exp_run(codigo: _ExperimentId) -> None:
-    """Calcula só o período de desenvolvimento."""
-    state = _open_state()
-    measures = run_development(state, load_config(state.root), codigo)["medidas"]
-    typer.echo(
-        f"Desenvolvimento, {measures['de']} a {measures['ate']}: ganho de "
-        f"{measures['ganho_anual']:.2%} ao ano, t de {measures['t']:.2f}. Veja o Laboratório."
-    )
-
-
-@experiments.command("open")
-def exp_open(codigo: _ExperimentId) -> None:
-    """Abre o período reservado, UMA vez por família."""
-    state = _open_state()
-    typer.echo("Isto só pode ser feito uma vez por família de experimentos.")
-    typed = typer.prompt(f"Para confirmar, digite {codigo}")
-    measures = open_reserved(state, load_config(state.root), codigo, typed)["medidas"]
-    typer.echo(f"Período inteiro: t de {measures['t']:.2f}. Veja a decisão no Laboratório.")
 
 
 if __name__ == "__main__":

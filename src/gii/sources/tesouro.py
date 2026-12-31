@@ -26,7 +26,7 @@ class TesouroConnector:
         self.source_id = source.id
         self._url = source.acesso
 
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
         return [FetchTask(self.source_id, "precos_e_taxas", "csv", self._url, {}, {}, "day")]
 
     def parse(self, meta: dict, content: bytes) -> ParsedCapture:

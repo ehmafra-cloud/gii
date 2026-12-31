@@ -1,15 +1,12 @@
 """Fundos, EUA, teses e detecções: da captura ao resultado (E10, E11 e E12)."""
 
-import json
-from dataclasses import replace
 from datetime import date
 
-import numpy as np
 import pandas as pd
 import pytest
 import respx
-from fixtures import at, read, save_sgs, table
-from helpers import accept, attempts, clock_at, make_runner, open_state
+from fixtures import at, read, table
+from helpers import accept, attempts, clock_at, make_runner
 from phase2 import (
     CAD_FI,
     bls_json,
@@ -19,17 +16,12 @@ from phase2 import (
     registry_zip,
     xlsx,
 )
-from test_bulletin import check, contents, publish_at
 
 from gii.calc.funds import last_days, net_flow, split_flows
-from gii.core.config import load_config
-from gii.core.errors import GiiError
 from gii.data.asof import asof_fund_flows, asof_series
 from gii.data.db import database_path, open_db
 from gii.data.vault import save_capture
-from gii.sources.usa import BLS_SERIES
-from gii.thesis.store import Thesis, list_theses, list_versions, save_thesis
-from gii.validation.history import history_for_test
+from gii.sources.usa import BEA_SERIES, BLS_SERIES
 
 pytestmark = pytest.mark.integration
 A, B, C = "11.111.111/0001-11", "22.222.222/0001-22", "33.333.333/0001-33"
@@ -114,24 +106,6 @@ def test_flow_over_several_days():
 # --------------------------------------------------------------------- EUA
 
 
-def test_e11_1_history_uses_the_vintage_of_the_time(root):
-    sheet = xlsx(
-        [["DATE", "ROUTPUT26M2", "ROUTPUT26M5"], ["2025:Q3", 100, 100], ["2025:Q4", 101, 109]]
-    )
-    save(root, "philly_rtdsm", "routputmvqd", "xlsx", sheet, at(2026, 12, 1))
-    read(root)
-    catalog, series = load_config(root).sources, ["philly_rtdsm:routput"]
-    with open_db(database_path(root)) as con:
-
-        def known(day):
-            return history_for_test(con, catalog, series, day, at(2026, 12, 2))["value"].tolist()
-
-        assert known(date(2026, 2, 28)) == []  # vale a partir do dia seguinte
-        assert known(date(2026, 3, 1)) == [100, 101]
-        assert known(date(2026, 6, 1)) == [100, 109]
-        assert asof_series(con, series[0], at(2026, 12, 2))["value"].tolist() == [100, 109]
-
-
 def test_e11_2_cot_is_known_only_after_the_capture(root):
     content = cot_json([("2026-12-22", "13874A", 1000, 300, 500)])  # terça
     save(root, "cftc_cot", "tff_futuros", "json", content, at(2026, 12, 26))
@@ -146,35 +120,61 @@ def test_e11_2_cot_is_known_only_after_the_capture(root):
 
 @respx.mock
 def test_capture_from_every_new_source(root):
-    """Percurso real de captura, com respostas simuladas. A chave do BEA não vaza (T12)."""
+    """Percurso real de captura, com respostas simuladas. O contato não vaza (T12)."""
     key = "chave-falsa-bea-123456"
-    (root / ".env").write_text(f"BEA_API_KEY={key}\n", "utf-8")
-    accept(root, clock_at(2027, 1, 4), "bls", "bea", "fed_board", "philly_rtdsm", "cftc_cot")
+    (root / ".env").write_text(f"CONTATO_SEC={key}\n", "utf-8")
+    accept(
+        root, clock_at(2027, 1, 4), "bls", "bea_arquivos", "fed_board", "philly_rtdsm", "cftc_cot"
+    )
     for code in BLS_SERIES:
         respx.get(url__regex=rf".*/{code}$").respond(
             content=bls_json(code, [("2026", "M11", "320")])
         )
-    line = {"LineNumber": "1", "TimePeriod": "2026Q3", "DataValue": "2.1"}
-    month = line | {"TimePeriod": "2026M10"}
-    bea = respx.get(host="apps.bea.gov")
-    bea.side_effect = [
-        respx.MockResponse(json={"BEAAPI": {"Results": {"Data": [item]}}}) for item in (line, month)
-    ]
-    respx.get(host="www.federalreserve.gov").respond(content=h15_csv(["2026-12-28,4,4.6,5"]))
+    codes = {"Q": ("A191RL", "A191RX"), "M": [c for c in BEA_SERIES if not c.startswith("A191")]}
+    for letter, names in codes.items():
+        period = "2026Q3" if letter == "Q" else "2026M10"
+        text = "".join(f'{name},{period},"2,104.5"\n' for name in names) + "DPCERG,1959M01,15\n"
+        respx.get(url__regex=f".*NipaData{letter}.*").respond(text=text)
+    fed = r"https://www\.federalreserve\.gov/"
+    respx.get(url__regex=fed + ".*feds200805.*").respond(
+        text="aviso\nDate,BKEVEN05,BKEVEN10,TIPSY05,TIPSY10\n2026-12-28,2.2,2.3,1.8,2.1\n"
+    )
+    respx.get(url__regex=fed + ".*ebp.*").respond(
+        text="date,gz_spread,ebp,est_prob\n2026-11-01,1.2,-0.1,0.2\n"
+    )
+    links = "".join(
+        f'<a href="/newsevents/pressreleases/monetary{day}a.htm">HTML</a>'
+        for day in ("20261028", "20261209")
+    )
+    respx.get(url__regex=fed + ".*fomccalendars.*").respond(html=links)
+    texts = {
+        day: f"<p>For release at 2:00</p><p>{day} {'texto ' * 60}</p>"
+        for day in ("20261028", "20261209")
+    }
+    for day, text in texts.items():
+        respx.get(url__regex=fed + f".*monetary{day}a.*").respond(html=text)
+    respx.get(url__regex=fed + ".*H15.*").respond(content=h15_csv(["2026-12-28,4,4.6,5"]))
     respx.get(url__regex=r".*/routputMvQd\.xlsx$").respond(
         content=xlsx([["DATE", "ROUTPUT26M12"], ["2026:Q3", 1.5]])
     )
     respx.get(url__regex=r".*/pcpiMvMd\.xlsx$").respond(
         content=xlsx([["DATE", "PCPI26M12"], ["2026:11", 1.5]])
     )
+    others = ("PCPIX", "EMPLOY", "RUC", "IPT", "HSTARTS")
+    rest = [["DATE", *(f"{name}26M12" for name in others)], ["2026:11", 1, 2, 3, 4, 5]]
+    respx.get(host="www.philadelphiafed.org").respond(content=xlsx(rest))
     respx.get(host="publicreporting.cftc.gov").respond(
         content=cot_json([("2026-12-29", "13874A", 10, 3, 5)])
     )
     result = make_runner(root, clock_at(2027, 1, 4)).update()
-    assert result.status == "ok", [a["message"] for a in attempts(root)]
-    assert bea.calls[0].request.url.params["UserID"] == key
+    assert result.status == "ok", [
+        a["message"] or a["resource"] for a in attempts(root) if a["message"]
+    ]
     sources = {row[0] for row in table(root, "SELECT DISTINCT source_id FROM series")}
-    assert sources == {"bls", "bea", "fed_board", "philly_rtdsm", "cftc_cot"}
+    assert sources == {"bls", "bea_arquivos", "fed_board", "philly_rtdsm", "cftc_cot"}
+    # N23: o endereço do comunicado muda a cada reunião e é achado na página
+    days = [row[0].isoformat() for row in table(root, "SELECT ref_date FROM texts ORDER BY 1")]
+    assert days == ["2026-10-28", "2026-12-09"]
     for path in (root / "dados").rglob("*"):
         if path.is_file():
             assert key.encode() not in path.read_bytes(), path
@@ -187,66 +187,3 @@ def test_error_message_with_status_200_is_not_a_capture(root):
     result = make_runner(root, clock_at(2027, 1, 4)).update()
     assert result.status == "failed" and not list((root / "dados").rglob("*.captura.json"))
     assert "mensagem de erro" in attempts(root)[0]["message"]
-
-
-# ------------------------------------------------------------------- teses
-
-IDEA = Thesis(
-    titulo="Selic cai em 2027",
-    hipotese="A inflação cede",
-    concorrente="A atividade enfraquece",
-    a_favor="",
-    contra="",
-    invalidacao="IPCA acima de 5%",
-    vencimento="2027-02-01",
-    referencia="CDI",
-    fontes="Focus",
-)
-
-
-def test_e12_2_old_version_never_changes(root):
-    first = save_thesis(open_state(root, clock_at(2027, 1, 5)), IDEA)
-    path = root / "dados/estado/teses" / first.id / "v0001.json"
-    before = path.read_bytes()
-    second = save_thesis(
-        open_state(root, clock_at(2027, 1, 6)), replace(first, hipotese="Outra razão")
-    )
-    assert path.read_bytes() == before and second.versao == 2
-    assert [v.hipotese for v in list_versions(root, first.id)] == ["A inflação cede", "Outra razão"]
-    assert list_theses(root, at(2027, 1, 5, 12))[0].versao == 1
-    assert json.loads(before)["run_id"] == "teste"
-    for wrong in (
-        {"invalidacao": " "},
-        {"vencimento": "amanhã"},
-        {"avaliacao": {"cenario": "sim"}},
-    ):
-        with pytest.raises(GiiError):
-            save_thesis(open_state(root, clock_at(2027, 1, 7)), replace(first, **wrong))
-    answers = {"cenario": "sim", "preco": "nao", "ganho": "nao_da_para_saber"}
-    done = save_thesis(open_state(root, clock_at(2027, 2, 2)), replace(second, avaliacao=answers))
-    assert second.state(date(2027, 2, 1)) == "vencida" and done.state(date(2027, 3, 1)) == (
-        "avaliada"
-    )
-
-
-def test_e12_4_bulletin_lists_what_changed_and_open_theses(root):
-    save_sgs(root, at(2027, 1, 5), [("04/01/2027", "5.00")], code=1)
-    read(root)
-    check(root, 2027, 1, 5)
-    assert publish_at(root, 2027, 1, 11, 12) == ["2027-S01"]
-    old = contents(root, "2027-S01")
-    days = pd.bdate_range(end="2027-01-14", periods=300)
-    values = 5 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, 0.005, 300)))
-    values[-1] = values[-2] * 1.08
-    rows = [(f"{d:%d/%m/%Y}", f"{v:.4f}") for d, v in zip(days, values, strict=True)]
-    save_sgs(root, at(2027, 1, 14, 22), rows, code=1)
-    read(root)
-    save_thesis(open_state(root, clock_at(2027, 1, 13)), IDEA)
-    save_thesis(open_state(root, clock_at(2027, 1, 19)), IDEA)  # depois do corte
-    check(root, 2027, 1, 14)
-    publish_at(root, 2027, 1, 18, 12)
-    text = contents(root, "2027-S02")["boletim.md"].decode()
-    assert "## O que mudou" in text and "Dólar PTAX: variou" in text
-    assert text.count("Selic cai em 2027") == 1 and "aberta, prazo 01/02/2027" in text
-    assert "Convites a investigar" in text
-    assert contents(root, "2027-S01") == old

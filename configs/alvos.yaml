@@ -1,0 +1,44 @@
+# O que o GII prevê e confere depois. O programa SÓ LÊ este arquivo.
+# horizontes: meses contados a partir do mês do pacote. regua: a previsão simples que qualquer modelo precisa vencer.
+# medida: valor (o próprio indicador) | variacao (em %, contra o último valor conhecido).
+# mercado: true exige mais provas para um modelo aparecer, porque quase ninguém vence o último valor.
+versao: 1
+alvos:
+  - {id: br_ipca, nome: "IPCA do mês", indicador: br_ipca, horizontes: [0, 1, 2, 3], regua: focus_mensal}
+  - {id: br_ipca_12m, nome: "IPCA em 12 meses", indicador: br_ipca_12m, horizontes: [3, 6, 12, 18, 24], regua: focus_ipca}
+  - {id: br_selic, nome: "Selic", indicador: br_selic, horizontes: [3, 6, 12, 24], regua: focus_selic}
+  - {id: br_desemprego, nome: "Desemprego no Brasil", indicador: br_desemprego, horizontes: [3, 6, 12], regua: ultimo}
+  - {id: br_pib, nome: "PIB do Brasil, variação em 4 trimestres", indicador: br_pib, horizontes: [0, 3, 6, 12], regua: autorregressao, medida: variacao_anual}
+  - {id: br_dolar, nome: "Dólar em reais", indicador: br_dolar, horizontes: [1, 3, 12], regua: ultimo, mercado: true}
+  - {id: br_juro_real_10a, nome: "Juro real de 10 anos", indicador: br_juro_real_10a, horizontes: [3, 12], regua: ultimo, mercado: true}
+  - {id: us_cpi_12m, nome: "Inflação dos EUA em 12 meses", indicador: us_cpi_12m, horizontes: [1, 3, 6, 12], regua: autorregressao}
+  - {id: us_desemprego, nome: "Desemprego nos EUA", indicador: us_desemprego, horizontes: [3, 6, 12], regua: ultimo}
+  - {id: us_juro_3m, nome: "Juro de 3 meses dos EUA", indicador: us_juro_3m, horizontes: [3, 6, 12, 24], regua: curva_eua}
+  - {id: us_juro_10a, nome: "Juro de 10 anos dos EUA", indicador: us_juro_10a, horizontes: [1, 3, 12], regua: ultimo, mercado: true}
+  - {id: us_pib_nivel, nome: "PIB dos EUA, variação em 4 trimestres", indicador: us_pib_nivel, horizontes: [0, 3, 6, 12], regua: autorregressao, medida: variacao_anual}
+  - {id: gl_petroleo, nome: "Petróleo Brent, variação", indicador: gl_petroleo, horizontes: [1, 3, 12], regua: ultimo, medida: variacao, mercado: true}
+  - {id: at_bolsa_br, nome: "Bolsa do Brasil, variação", indicador: at_bolsa_br, horizontes: [1, 3, 12], regua: media, medida: variacao, mercado: true}
+  - {id: at_bolsa_eua, nome: "Bolsa dos EUA em reais, variação", indicador: at_bolsa_eua, horizontes: [1, 3, 12], regua: media, medida: variacao, mercado: true}
+
+# Eventos: acontecem ou não até o fim do prazo. quando: fim (só no último mês) | algum (em qualquer momento do prazo).
+eventos:
+  - {id: ev_ipca_acima_teto_12m, nome: "Inflação do Brasil acima do teto da meta em 12 meses", indicador: br_ipca_12m, meses: 12, regra: acima, limite: 4.5, quando: fim}
+  - {id: ev_ipca_abaixo_meta_12m, nome: "Inflação do Brasil igual ou abaixo da meta em 12 meses", indicador: br_ipca_12m, meses: 12, regra: abaixo, limite: 3.0, quando: fim}
+  - {id: ev_selic_sobe2_12m, nome: "Selic 2 pontos maior em 12 meses", indicador: br_selic, meses: 12, regra: sobe, limite: 2.0, quando: fim}
+  - {id: ev_selic_cai2_12m, nome: "Selic 2 pontos menor em 12 meses", indicador: br_selic, meses: 12, regra: cai, limite: 2.0, quando: fim}
+  - {id: ev_selic_cai_3m, nome: "Selic menor em 3 meses", indicador: br_selic, meses: 3, regra: cai, limite: 0.2, quando: fim}
+  - {id: ev_dolar_sobe15_12m, nome: "Dólar 15% mais caro em algum momento de 12 meses", indicador: br_dolar, meses: 12, regra: sobe_pct, limite: 15, quando: algum}
+  - {id: ev_dolar_cai10_12m, nome: "Dólar 10% mais barato em algum momento de 12 meses", indicador: br_dolar, meses: 12, regra: cai_pct, limite: 10, quando: algum}
+  - {id: ev_dolar_sobe5_3m, nome: "Dólar 5% mais caro em algum momento de 3 meses", indicador: br_dolar, meses: 3, regra: sobe_pct, limite: 5, quando: algum}
+  - {id: ev_recessao_br_12m, nome: "PIB do Brasil menor que o de um ano antes, em 12 meses", indicador: br_pib, meses: 12, regra: abaixo, limite: 0, quando: fim, medida: variacao_anual}
+  - {id: ev_recessao_eua_12m, nome: "Recessão nos EUA em 12 meses (desemprego 0.5 ponto acima da mínima de 12 meses)", indicador: us_desemprego, meses: 12, regra: sahm, limite: 0.5, quando: algum}
+  - {id: ev_cpi_acima3_12m, nome: "Inflação dos EUA acima de 3% em 12 meses", indicador: us_cpi_12m, meses: 12, regra: acima, limite: 3.0, quando: fim}
+  - {id: ev_fed_corta1_12m, nome: "Juro de 3 meses dos EUA 1 ponto menor em 12 meses", indicador: us_juro_3m, meses: 12, regra: cai, limite: 1.0, quando: fim}
+  - {id: ev_fed_sobe1_12m, nome: "Juro de 3 meses dos EUA 1 ponto maior em 12 meses", indicador: us_juro_3m, meses: 12, regra: sobe, limite: 1.0, quando: fim}
+  - {id: ev_juro10_sobe1_12m, nome: "Juro de 10 anos dos EUA 1 ponto maior em algum momento de 12 meses", indicador: us_juro_10a, meses: 12, regra: sobe, limite: 1.0, quando: algum}
+  - {id: ev_petroleo_sobe40_12m, nome: "Petróleo 40% mais caro em algum momento de 12 meses", indicador: gl_petroleo, meses: 12, regra: sobe_pct, limite: 40, quando: algum}
+  - {id: ev_petroleo_cai30_12m, nome: "Petróleo 30% mais barato em algum momento de 12 meses", indicador: gl_petroleo, meses: 12, regra: cai_pct, limite: 30, quando: algum}
+  - {id: ev_bolsa_br_queda20_12m, nome: "Bolsa do Brasil 20% abaixo do nível de hoje em algum momento de 12 meses", indicador: at_bolsa_br, meses: 12, regra: cai_pct, limite: 20, quando: algum}
+  - {id: ev_bolsa_br_sobe20_12m, nome: "Bolsa do Brasil 20% acima do nível de hoje no fim de 12 meses", indicador: at_bolsa_br, meses: 12, regra: sobe_pct, limite: 20, quando: fim}
+  - {id: ev_bolsa_eua_queda20_12m, nome: "Bolsa dos EUA, em reais, 20% abaixo do nível de hoje em algum momento de 12 meses", indicador: at_bolsa_eua, meses: 12, regra: cai_pct, limite: 20, quando: algum}
+  - {id: ev_ipca_acelera_6m, nome: "IPCA em 12 meses maior que o de hoje daqui a 6 meses", indicador: br_ipca_12m, meses: 6, regra: sobe, limite: 0, quando: fim}

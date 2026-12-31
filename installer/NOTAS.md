@@ -8,6 +8,6 @@ O programa fica em `C:\GII`, com um ícone na área de trabalho. Desinstalar ou 
 
 ## O que faz
 
-Captura dados públicos do Brasil e dos EUA, resume cada semana num boletim, calcula a carteira e testa um sinal de investimento com regras fixas. Tudo fica no seu computador. Não recomenda compra ou venda.
+Com um botão, captura dados públicos do Brasil, dos EUA e do mundo, calcula e monta um **pacote de contexto** para uma IA interpretar: fatos com código, previsões com margem de erro conferida no passado, cenários e o que os dados não cobrem. Também confere a resposta da IA. Tudo fica no seu computador. Não recomenda compra ou venda.
 
 O arquivo `GII-Setup.exe.sha256.txt` serve para conferir que o download está íntegro.

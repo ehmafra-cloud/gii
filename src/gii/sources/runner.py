@@ -20,15 +20,21 @@ from gii.data.normalize import normalize
 from gii.data.runs import RunResult, locked_run
 from gii.data.state import State, after_purges, moment
 from gii.data.vault import save_capture
-from gii.report.bulletin import publish_pending
 from gii.sources.base import Connector, FetchTask
-from gii.sources.http import Downloader, InvalidContent, check_content, new_client
+from gii.sources.http import (
+    USER_AGENT,
+    Downloader,
+    InvalidContent,
+    check_content,
+    new_client,
+)
+from gii.sources.price_files import find_files, price_folders
 from gii.sources.registry import CONNECTORS, find_source
 from gii.sources.terms import SourceStatus, current_acks, reason, source_status
 
 CHECKED = ("new", "unchanged")
-BAD = ("failed", "quota")
-QUOTA_SHARE = 0.9
+BAD = ("failed",)
+YEARS_WITHOUT_PRICES = 4
 
 
 def period(every: str, instant: datetime) -> object:
@@ -42,6 +48,8 @@ def period(every: str, instant: datetime) -> object:
         return day.isocalendar()[:2]
     if every == "month":
         return day.year, day.month
+    if every == "quarter":
+        return day.year, (day.month - 1) // 3
     raise ValueError(f"periodicidade desconhecida: {every}")
 
 
@@ -81,7 +89,6 @@ class Runner:
         self.clock = clock
         self._client = client
         self._used = 0
-        self._database_ok = False
         self._connectors = CONNECTORS if connectors is None else connectors
 
     def update(self) -> RunResult:
@@ -96,7 +103,7 @@ class Runner:
         return self._execute("update", released, only_due=True)
 
     def fetch(self, source_id: str) -> RunResult:
-        """Uma fonte, sem olhar a periodicidade. Termos, intervalo e cota continuam valendo."""
+        """Uma fonte, sem olhar a periodicidade. Termos, e intervalo continuam valendo."""
         source = find_source(self.config.sources, source_id)
         ack = current_acks(self.state).get(source.id)
         status = source_status(source, ack, self.env)
@@ -106,12 +113,7 @@ class Runner:
                 hint += f" Rode: gii terms ack {source.id}"
             raise GiiError(f"{source.nome}: {status}", hint)
         if source.id not in self._connectors:
-            if source.consulta == "na_hora":
-                raise GiiError(f"{source.nome}: só é consultada na tela Carteira")
-            raise GiiError(
-                f"{source.nome}: a captura ainda não foi criada",
-                f"Ela nasce na etapa {source.captura_na_etapa}.",
-            )
+            raise GiiError(f"{source.nome}: a captura ainda não foi criada")
         return self._execute("fetch", [source], only_due=False)
 
     # ------------------------------------------------------------------ execução
@@ -119,16 +121,14 @@ class Runner:
     def _execute(self, kind: str, sources: list[ActiveSource], only_due: bool) -> RunResult:
         def action() -> RunResult:
             result = self._read_into_database(self._capture(sources, only_due))
-            return self._daily_backup(self._bulletins(result)) if kind == "update" else result
+            return self._daily_backup(result) if kind == "update" else result
 
         return locked_run(self.state, kind, action)
 
     def _read_into_database(self, result: RunResult) -> RunResult:
         """Os brutos já estão guardados: falha aqui não perde nada."""
-        self._database_ok = False
         try:
             report = normalize(self.root, self.config.sources, self._connectors)
-            self._database_ok = True
             failed = report.errors > 0
             note = report.text() if report.captures else ""
         except DatabaseBusy as exc:
@@ -139,20 +139,6 @@ class Runner:
             failed, note = True, f"O banco não foi atualizado: {exc}."
         status = "partial" if failed and result.status == "ok" else result.status
         return replace(result, status=status, message=f"{result.message} {note}".strip())
-
-    def _bulletins(self, result: RunResult) -> RunResult:
-        """Semanas encerradas que ainda não têm boletim. Banco desatualizado não vira boletim."""
-        if not self._database_ok:
-            return result
-        try:
-            done = publish_pending(self.state, self.config)
-        except Exception as exc:
-            log_event(logging.ERROR, "falha ao gerar o boletim", exc)
-            status = "partial" if result.status == "ok" else result.status
-            note = f"O boletim NÃO foi gerado: {exc}."
-            return replace(result, status=status, message=f"{result.message} {note}".strip())
-        note = f"Boletim publicado: {', '.join(done)}." if done else ""
-        return replace(result, message=f"{result.message} {note}".strip())
 
     def _daily_backup(self, result: RunResult) -> RunResult:
         """Uma vez por dia, se houver pasta escolhida. Falha aqui não desfaz a captura."""
@@ -195,6 +181,12 @@ class Runner:
         message = "" if checked else "Tudo já estava em dia: nada foi baixado."
         return RunResult(run_status(outcomes), dict(outcomes), message)
 
+    def _first_year(self, now: datetime) -> int:
+        """Balanço só serve junto com preço: começa dois anos antes do arquivo mais antigo da B3."""
+        found = find_files(price_folders(self.config, self.env)).b3
+        recent = to_local(now).year - YEARS_WITHOUT_PRICES
+        return min([recent, *(year - 2 for year in found)])
+
     def _disk_is_full(self) -> bool:
         return self._used >= self.config.app.captura.limite_disco_gb * 1024**3
 
@@ -205,33 +197,24 @@ class Runner:
             return  # quem chama avisa
         now = self.clock.now()
         try:
-            tasks = self._connectors[source.id](source).plan(now, self.config.app.precos.acompanhar)
+            tasks = self._connectors[source.id](source).plan(now, self._first_year(now))
         except Exception as exc:  # um conector com defeito não pode parar os outros
             self._record(source.id, "plano", "failed", outcomes, error=exc)
             return
         attempts = [a for a in self.state.read("tentativas") if a.get("source_id") == source.id]
-        used = sum(
-            a.get("requests") or 0
-            for a in attempts
-            if period("month", moment(a)) == period("month", now)
-        )
         recent = after_purges(attempts, self.state.read("expurgos"))
         for task in tasks:
             if self._disk_is_full():
                 return
             if only_due and not is_due(task, recent, now):
                 continue
-            if source.cota_mensal and used >= QUOTA_SHARE * source.cota_mensal:
-                error = GiiError(
-                    f"cota do mês quase no fim: {used} de {source.cota_mensal} pedidos",
-                    "A fonte volta sozinha no próximo mês.",
-                )
-                self._record(source.id, task.resource, "quota", outcomes, error=error)
-                return
             if task.key_param:
                 key = self.env.keys.get(source.chave or "", "")
                 task = replace(task, params={**task.params, task.key_param: key})
-            used += self._capture_task(task, source.intervalo_minimo_s, downloader, outcomes)
+            if task.contact:
+                agent = f"{USER_AGENT} {self.env.keys.get(source.chave or '', '')}"
+                task = replace(task, headers={**task.headers, "User-Agent": agent})
+            self._capture_task(task, source.intervalo_minimo_s, downloader, outcomes)
 
     def _capture_task(
         self, task: FetchTask, min_interval_s: float, downloader: Downloader, outcomes: Counter

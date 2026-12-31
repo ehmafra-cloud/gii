@@ -13,14 +13,24 @@ from zoneinfo import ZoneInfo
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from gii.core.errors import ConfigError
 
 BACKUP_VARIABLE = "GII_BACKUP_DIR"
 PRICES_VARIABLE = "GII_PRICES_DIR"
 FOLDER_VARIABLES = (BACKUP_VARIABLE, PRICES_VARIABLE)
-KEY_VARIABLES = ("MASSIVE_API_KEY", "BRAPI_TOKEN", "BLS_API_KEY", "BEA_API_KEY")
+CONTACT_VARIABLE = "CONTATO_SEC"
+KEY_VARIABLES = (CONTACT_VARIABLE,)
+# Da versão 0.2.0. Continuam aceitas no .env e escondidas, mas não servem para mais nada.
+OLD_VARIABLES = ("MASSIVE_API_KEY", "BRAPI_TOKEN", "BLS_API_KEY", "BEA_API_KEY")
 
 
 class _Strict(BaseModel):
@@ -55,31 +65,32 @@ class Backup(_Strict):
     avisar_apos_dias: int = Field(ge=1)
 
 
-class Boletim(_Strict):
-    incluir_carteira: bool
-
-
-class Precos(_Strict):
-    acompanhar: list[str]
-    dias_por_rotina: int = Field(ge=1)
-
-
-class Carteira(_Strict):
-    minimo_pregoes_correlacao: int = Field(ge=2)
-
-
 class Arquivos(_Strict):
     pasta: str = Field(min_length=1)
+
+
+class Pacote(_Strict):
+    tokens_nivel_1: int = Field(default=25_000, ge=5_000)
+    tokens_modulo: int = Field(default=12_000, ge=2_000)
+    guardar: int = Field(default=12, ge=2)  # quantos pacotes ficam na pasta
+
+
+LEGACY = ("boletim", "carteira", "precos")  # campos do app.yaml da 0.2.0, que o instalador mantém
 
 
 class AppConfig(_Strict):
     interface: Interface
     captura: Captura
     backup: Backup
-    boletim: Boletim
-    precos: Precos
-    carteira: Carteira
     arquivos: Arquivos
+    pacote: Pacote = Pacote()
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_legacy(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items() if key not in LEGACY}
 
 
 # ------------------------------------------------------------- configs/fontes.yaml
@@ -90,7 +101,7 @@ class SgsSeries(_Strict):
     nome: str
     unidade: str
     moeda: str | None
-    frequencia: Literal["diaria", "mensal"]
+    frequencia: Literal["diaria", "mensal", "trimestral"]
     conferido: bool
 
 
@@ -99,24 +110,19 @@ class ActiveSource(_Strict):
     nome: str
     dados: str
     situacao: Literal["ativa", "opcional"]
-    consulta: Literal["guarda", "na_hora"] = "guarda"
-    captura_na_etapa: str
-    leitura_na_etapa: str | None
-    frequencia: Literal["diaria", "semanal", "mensal"]
-    acesso: str
+    grupo: Literal["aberta", "propria"]  # aberta: licença livre, aceita junto com as outras
+    frequencia: Literal["diaria", "semanal", "mensal", "trimestral"]
+    acesso: str = Field(pattern=r"^https://")
+    recursos: dict[str, str] = {}  # outros endereços da mesma fonte
     limites: str
     tamanho: str
     intervalo_minimo_s: float = Field(ge=0)
-    cota_mensal: int | None = Field(default=None, ge=1)
-    chave: str | None
-    base_ajuste: (
-        Literal["sem_ajuste", "ajustada_desdobramento", "ajustada_total", "desconhecida"] | None
-    ) = None
+    chave: str | None = None
     termos_url: str = Field(pattern=r"^https://")
     leitura_dos_termos: str
     atribuicao: str = Field(min_length=1)
-    redistribuicao: Literal["livre", "proibida", "nao_informada"]
-    uso_historico: Literal["nenhum", "mercado", "vintages"]
+    saida: Literal["livre", "derivado", "nao"]
+    historico: Literal["mercado", "vintages", "entrega", "pesquisa", "pseudo", "nenhum"]
     inicio_carga: date | None = None
     series: list[SgsSeries] = []
     indicadores: list[str] = []
@@ -178,53 +184,155 @@ class SourceCatalog(_Strict):
         return value
 
 
-# -------------------------------------------------------- configs/experimento.yaml
+# --------------------------------------------------------- configs/indicadores.yaml
+
+Kind = Literal["nivel", "indice", "taxa", "taxa_mensal", "fluxo", "preco", "percentual"]
+Frequency = Literal["diaria", "semanal", "mensal", "trimestral"]
+History = Literal["mercado", "vintages", "entrega", "pesquisa", "pseudo", "nenhum"]
+Output = Literal["livre", "derivado", "nao"]
 
 
-class ExperimentData(_Strict):
+class Block(_Strict):
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    nome: str
+    modulo: str
+
+
+class Indicator(_Strict):
+    """O que o GII analisa. A série é o que a fonte entrega."""
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    nome: str
+    serie: str = ""  # "bcb_sgs:433"
+    conta: str = ""  # função de features/derived.py, como "curva(ipca, 5)"
+    bloco: str
+    un: str
+    tipo: Kind
+    freq: Frequency
+    saz: Literal["pronto", "fazer", "nao_precisa"] = "nao_precisa"
+    atraso: int = Field(default=0, ge=0)  # dias entre o fim do período e a publicação
+    historico: History = "pseudo"
+    sentido: str = ""
+    imp: int = Field(default=3, ge=1, le=5)
+    nucleo: bool = False
+    ciclico: bool = False
+    atividade: bool = False  # sem os meses de 2020 no cálculo dos desvios
+    saida: Output = "livre"
+    conferido: bool = False
+
+    @model_validator(mode="after")
+    def _one_origin(self) -> "Indicator":
+        if bool(self.serie) == bool(self.conta):
+            raise ValueError("informe 'serie' ou 'conta', e não os dois")
+        return self
+
+
+class IndicatorCatalog(_Strict):
+    versao: int
+    blocos: list[Block]
+    indicadores: list[Indicator]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "IndicatorCatalog":
+        _unique([b.id for b in self.blocos], "bloco repetido")
+        ids = [i.id for i in self.indicadores]
+        _unique(ids, "indicador repetido")
+        unknown = {i.bloco for i in self.indicadores} - {b.id for b in self.blocos}
+        if unknown:
+            raise ValueError(f"bloco desconhecido: {', '.join(sorted(unknown))}")
+        return self
+
+
+# -------------------------------------------------------------- configs/alvos.yaml
+
+Measure = Literal["valor", "variacao", "variacao_anual"]
+
+
+class Target(_Strict):
+    """Uma previsão que pode ser conferida depois."""
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    nome: str
+    indicador: str
+    horizontes: list[int]
+    regua: Literal[
+        "ultimo",
+        "media",
+        "autorregressao",
+        "focus_mensal",
+        "focus_ipca",
+        "focus_selic",
+        "curva_eua",
+    ]
+    medida: Measure = "valor"
+    mercado: bool = False
+
+
+class Event(_Strict):
+    id: str = Field(pattern=r"^ev_[a-z0-9_]+$")
+    nome: str
+    indicador: str
+    meses: int = Field(ge=1, le=24)
+    regra: Literal["acima", "abaixo", "sobe", "cai", "sobe_pct", "cai_pct", "sahm"]
+    limite: float
+    quando: Literal["fim", "algum"]
+    medida: Measure = "valor"
+
+
+class TargetCatalog(_Strict):
+    versao: int
+    alvos: list[Target]
+    eventos: list[Event]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "TargetCatalog":
+        _unique([i.id for i in (*self.alvos, *self.eventos)], "alvo repetido")
+        return self
+
+
+# ----------------------------------------------------------- configs/cenarios.yaml
+
+
+class Country(_Strict):
+    meta_inflacao: float
+    teto_inflacao: float
+    folga_limite: float
+    crescimento_padrao: float
+    juro_neutro: tuple[float, float]
+
+    @property
+    def limite(self) -> float:
+        """Acima disto, a inflação é um problema nos cenários."""
+        return self.meta_inflacao + self.folga_limite
+
+
+class Shock(_Strict):
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    nome: str
+    variavel: str
+    pontos: float | None = None
+    pct: float | None = None
+
+    @model_validator(mode="after")
+    def _one_size(self) -> "Shock":
+        if (self.pontos is None) == (self.pct is None):
+            raise ValueError("informe 'pontos' ou 'pct', e não os dois")
+        return self
+
+
+class ScenarioConfig(_Strict):
+    versao: int
+    brasil: Country
+    eua: Country
     fonte: str
-    versao: str
-    inicio: date
+    vigencia: date
+    choques: list[Shock]
 
 
-class A0(_Strict):
-    vol_alvo: float = Field(gt=0)
-    janela_pregoes: int = Field(ge=2)
-    peso_maximo: float = Field(gt=0)
-
-
-class Costs(_Strict):
-    por_lado: float = Field(ge=0)
-    giro_mensal_por_ponta: float = Field(ge=0)
-    aluguel_ao_ano: float = Field(ge=0)
-
-
-class Limits(_Strict):
-    t_rigida: float
-    dsr: float
-    t_robustez: float
-    semanas_de_boletim: int
-
-
-class Tracking(_Strict):
-    semanas_minimas: int
-    bloco_bootstrap: int
-    sorteios: int
-    semente: int
-
-
-class ExperimentConfig(_Strict):
-    familia: str
-    regra: Literal["rigida", "moderada"] | None
-    dados: ExperimentData
-    a0: A0
-    custos: Costs
-    controles: list[str]
-    desenvolvimento_ate: date
-    newey_west_defasagens: int = Field(ge=0)
-    t_para_abrir_periodo_reservado: float
-    limites: Limits
-    acompanhamento: Tracking
+def _unique(ids: list[str], message: str) -> None:
+    repeated = sorted({i for i in ids if ids.count(i) > 1})
+    if repeated:
+        raise ValueError(f"{message}: {', '.join(repeated)}")
 
 
 # --------------------------------------------------------------------------- .env
@@ -267,7 +375,7 @@ def load_env(root: Path) -> EnvSettings:
             if paths:
                 values[folder] = paths[-1].strip("\"' ")
 
-    known = (*FOLDER_VARIABLES, *KEY_VARIABLES)
+    known = (*FOLDER_VARIABLES, *KEY_VARIABLES, *OLD_VARIABLES)
     secrets: set[str] = set()
     for name, value in values.items():
         if name in known:
@@ -303,18 +411,22 @@ def load_env(root: Path) -> EnvSettings:
 class Config:
     app: AppConfig
     sources: SourceCatalog
-    experiment: ExperimentConfig
+    indicators: IndicatorCatalog
+    targets: TargetCatalog
+    scenarios: ScenarioConfig
 
 
 def load_config(root: Path) -> Config:
     return Config(
-        app=_load_yaml(root, "app.yaml", AppConfig),
-        sources=_load_yaml(root, "fontes.yaml", SourceCatalog),
-        experiment=_load_yaml(root, "experimento.yaml", ExperimentConfig),
+        app=load_yaml(root, "app.yaml", AppConfig),
+        sources=load_yaml(root, "fontes.yaml", SourceCatalog),
+        indicators=load_yaml(root, "indicadores.yaml", IndicatorCatalog),
+        targets=load_yaml(root, "alvos.yaml", TargetCatalog),
+        scenarios=load_yaml(root, "cenarios.yaml", ScenarioConfig),
     )
 
 
-def _load_yaml[T: BaseModel](root: Path, name: str, model: type[T]) -> T:
+def load_yaml[T: BaseModel](root: Path, name: str, model: type[T]) -> T:
     label = f"configs/{name}"
     path = root / "configs" / name
     try:

@@ -6,11 +6,11 @@ if not exist "src\gii\ui\app.py" goto sem_programa
 exit /b %errorlevel%
 
 :sem_ambiente
-echo Ambiente nao encontrado. Siga a secao 13.1 da especificacao.
+echo Ambiente nao encontrado. Siga o README, parte Preparar o ambiente.
 pause
 exit /b 1
 
 :sem_programa
-echo O programa ainda nao foi criado. Ele nasce na etapa E0.
+echo O programa ainda nao foi criado.
 pause
 exit /b 1

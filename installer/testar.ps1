@@ -30,11 +30,11 @@ try { Invoke-WebRequest http://127.0.0.1:8501/_stcore/health -UseBasicParsing -T
 Conferir (-not $ligado) "fechar a janela desliga o programa"
 
 Add-Content "$app\.env" "# minha linha"
-Add-Content "$app\configs\experimento.yaml" "# minha linha"
+Add-Content "$app\configs\app.yaml" "# minha linha"
 New-Item "$app\dados\brutos" -ItemType Directory -Force | Out-Null
 Set-Content "$app\dados\brutos\meu.txt" "dado"
 Instalar
-foreach ($arquivo in ".env", "configs\experimento.yaml") { Conferir ((Get-Content "$app\$arquivo" -Raw) -match "minha linha") "atualizar mantém $arquivo" }
+foreach ($arquivo in ".env", "configs\app.yaml") { Conferir ((Get-Content "$app\$arquivo" -Raw) -match "minha linha") "atualizar mantém $arquivo" }
 Conferir (Test-Path "$app\dados\brutos\meu.txt") "atualizar mantém os dados"
 
 Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait

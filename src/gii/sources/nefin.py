@@ -31,7 +31,7 @@ class NefinConnector:
         self.source_id = source.id
         self._url = source.acesso
 
-    def plan(self, now: datetime, instruments: list[str]) -> list[FetchTask]:
+    def plan(self, now: datetime, since: int) -> list[FetchTask]:
         return [FetchTask(self.source_id, "fatores_diarios", "csv", self._url, {}, {}, "week")]
 
     def parse(self, meta: dict, content: bytes) -> ParsedCapture:

@@ -17,21 +17,6 @@ CREATE TABLE IF NOT EXISTS observations (
   capture_id   VARCHAR   NOT NULL,
   PRIMARY KEY (series_id, valid_start, valid_end, available_at)
 );
-CREATE TABLE IF NOT EXISTS prices (            -- como a fonte entregou; o ajuste é feito na consulta
-  source_id VARCHAR NOT NULL, instrument_id VARCHAR NOT NULL, trade_date DATE NOT NULL,
-  open DOUBLE, high DOUBLE, low DOUBLE, close DOUBLE NOT NULL, volume DOUBLE,
-  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL,
-  PRIMARY KEY (source_id, instrument_id, trade_date, available_at)
-);
-CREATE TABLE IF NOT EXISTS corporate_actions ( -- cada captura guarda a LISTA COMPLETA daquele tipo
-  source_id VARCHAR NOT NULL, instrument_id VARCHAR NOT NULL,
-  kind VARCHAR NOT NULL CHECK (kind IN ('split', 'dividend')),
-  available_at TIMESTAMP NOT NULL, seq INTEGER NOT NULL, ex_date DATE NOT NULL,
-  ratio DOUBLE, amount DOUBLE, currency VARCHAR, capture_id VARCHAR NOT NULL,
-  PRIMARY KEY (source_id, instrument_id, kind, available_at, seq),
-  CHECK ((kind = 'split' AND ratio IS NOT NULL AND ratio > 0)     -- sem IS NOT NULL o NULL passaria
-         OR (kind = 'dividend' AND amount IS NOT NULL AND amount > 0))
-);
 CREATE TABLE IF NOT EXISTS warnings (          -- avisos de qualidade, refeitos a cada leitura
   capture_id VARCHAR NOT NULL, kind VARCHAR NOT NULL, series_id VARCHAR, detail VARCHAR NOT NULL
 );
@@ -50,5 +35,55 @@ CREATE TABLE IF NOT EXISTS fund_daily (
 );
 CREATE TABLE IF NOT EXISTS fund_registry (
   cnpj VARCHAR NOT NULL, name VARCHAR, fund_class VARCHAR NOT NULL, is_fund_of_funds BOOLEAN,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+
+-- Versão 2.0 ----------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS texts (
+  kind VARCHAR NOT NULL, ref_date DATE NOT NULL, title VARCHAR NOT NULL, body VARCHAR NOT NULL,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS statements (        -- balanços da CVM, em reais
+  cnpj VARCHAR NOT NULL, kind VARCHAR NOT NULL, ref_date DATE NOT NULL, version INTEGER NOT NULL,
+  field VARCHAR NOT NULL, start_date DATE NOT NULL, end_date DATE NOT NULL,
+  scope VARCHAR NOT NULL, received DATE NOT NULL, value DOUBLE NOT NULL,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS share_counts (
+  cnpj VARCHAR NOT NULL, ref_date DATE NOT NULL, version INTEGER NOT NULL,
+  common BIGINT NOT NULL, preferred BIGINT NOT NULL, treasury BIGINT NOT NULL,
+  received DATE NOT NULL, available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS listings (
+  cnpj VARCHAR NOT NULL, ticker VARCHAR NOT NULL, ref_date DATE NOT NULL, security VARCHAR,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS companies (
+  cnpj VARCHAR NOT NULL, name VARCHAR NOT NULL, trade_name VARCHAR, sector VARCHAR,
+  status VARCHAR, issuer_status VARCHAR,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS filings (
+  protocol VARCHAR NOT NULL, cnpj VARCHAR NOT NULL, delivered DATE NOT NULL, category VARCHAR,
+  subject VARCHAR, link VARCHAR, available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS insiders (
+  cnpj VARCHAR NOT NULL, ref_date DATE NOT NULL, version INTEGER NOT NULL, role VARCHAR NOT NULL,
+  bought DOUBLE NOT NULL, sold DOUBLE NOT NULL,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fii_monthly (
+  cnpj VARCHAR NOT NULL, ref_date DATE NOT NULL, version INTEGER NOT NULL, name VARCHAR,
+  isin VARCHAR, segment VARCHAR, mandate VARCHAR, delivered DATE, net_worth DOUBLE, assets DOUBLE,
+  quotas DOUBLE, book_quota DOUBLE, dividend_yield DOUBLE, holders DOUBLE,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS us_tickers (
+  cik BIGINT NOT NULL, ticker VARCHAR NOT NULL, name VARCHAR,
+  available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
+);
+CREATE TABLE IF NOT EXISTS us_statements (
+  cik BIGINT NOT NULL, field VARCHAR NOT NULL, concept VARCHAR NOT NULL,
+  start_date DATE NOT NULL, end_date DATE NOT NULL, value DOUBLE NOT NULL,
   available_at TIMESTAMP NOT NULL, capture_id VARCHAR NOT NULL
 );

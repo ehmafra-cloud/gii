@@ -49,7 +49,7 @@ QUALIFY ROW_NUMBER() OVER (
 """
 
 
-# Tabelas próprias da fase 2: (chave, valores). Gravam só o que mudou, como as séries.
+# Tabelas próprias: (chave, valores). Gravam só o que mudou, como as séries.
 # Sem PRIMARY KEY: a chave já sai única daqui, e o índice de milhões de linhas pesaria à toa.
 TABLES = {
     "vintages": (("series_id", "valid_start", "valid_end", "published_at"), ("value",)),
@@ -58,6 +58,37 @@ TABLES = {
         ("net_worth", "quota", "inflow", "outflow", "holders"),
     ),
     "fund_registry": (("cnpj",), ("name", "fund_class", "is_fund_of_funds")),
+    "texts": (("kind", "ref_date"), ("title", "body")),
+    "statements": (
+        ("cnpj", "kind", "ref_date", "version", "field", "start_date", "end_date"),
+        ("scope", "received", "value"),
+    ),
+    "share_counts": (
+        ("cnpj", "ref_date", "version"),
+        ("common", "preferred", "treasury", "received"),
+    ),
+    "listings": (("cnpj", "ticker", "ref_date"), ("security",)),
+    "companies": (("cnpj",), ("name", "trade_name", "sector", "status", "issuer_status")),
+    "filings": (("protocol",), ("cnpj", "delivered", "category", "subject", "link")),
+    "insiders": (("cnpj", "ref_date", "version", "role"), ("bought", "sold")),
+    "fii_monthly": (
+        ("cnpj", "ref_date", "version"),
+        (
+            "name",
+            "isin",
+            "segment",
+            "mandate",
+            "delivered",
+            "net_worth",
+            "assets",
+            "quotas",
+            "book_quota",
+            "dividend_yield",
+            "holders",
+        ),
+    ),
+    "us_tickers": (("cik", "ticker"), ("name",)),
+    "us_statements": (("cik", "field", "concept", "start_date", "end_date"), ("value",)),
 }
 
 

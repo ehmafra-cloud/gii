@@ -1,4 +1,4 @@
-"""Conferência geral: cada etapa, com os dados de verdade deste computador.
+"""Conferência geral, com os dados de verdade deste computador.
 
 Os testes automáticos usam dados inventados. Aqui se vê o que as fontes reais trouxeram. Só lê:
 nada é baixado, publicado ou corrigido.
@@ -7,38 +7,30 @@ nada é baixado, publicado ou corrigido.
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 from gii.calc.curve_br import BONDS, curve_points
-from gii.calc.funds import split_flows
 from gii.core.clock import to_local
 from gii.core.config import Config, EnvSettings
 from gii.core.diagnostics import code_version
 from gii.core.logs import log_event
 from gii.core.redact import redact
-from gii.core.text import fixed, number
-from gii.data.asof import (
-    asof_fund_flows,
-    asof_series,
-    current_row,
-    latest_by_prefix,
-    list_all_vintages,
-)
+from gii.core.text import number
+from gii.data.asof import asof_series, current_row, latest_by_prefix, list_all_vintages
 from gii.data.backup import last_backup
 from gii.data.db import database_path, open_db, to_db
 from gii.data.state import State, moment
 from gii.data.vault import SIDECAR, read_capture
-from gii.portfolio.loader import list_versions, read_version
-from gii.report.bulletin import list_published
+from gii.forecast.ledger import FILE, OUTCOMES, first_broken_line, read_predictions
+from gii.package.documents import LEVEL_1, is_complete
+from gii.package.publish import broken_files, current_package
+from gii.package.select import estimate_tokens
+from gii.package.skill import build_skill
 from gii.report.health import current_attempts, source_health
-from gii.sources.nefin import FACTORS
-from gii.sources.price_files import find_files, load_history, price_folders
+from gii.sources.price_files import find_files, price_folders
 from gii.sources.registry import has_connector
 from gii.sources.terms import SourceStatus, current_acks, source_status
-from gii.sources.usa import BLS_SERIES, COT_MARKETS
-from gii.thesis.store import list_theses
-from gii.validation.registry import list_experiments
 
 OK, FAILED, PENDING = "OK", "FALHOU", "PENDENTE"
 
@@ -99,9 +91,8 @@ class _Checker:
     def sources(self) -> list[tuple[str, str, Callable[[], Result]]]:
         found = []
         for source in self.config.sources.ativas:
-            if not has_connector(source) or source.situacao == "opcional":
+            if not has_connector(source):
                 continue
-            stage = source.captura_na_etapa
 
             def check(source=source) -> Result:
                 if reason := self.usable(source.id):
@@ -120,7 +111,7 @@ class _Checker:
                     return FAILED, "atrasada: clique em Atualizar agora"
                 return OK, f"{len(self.captures(source.id))} captura(s) guardada(s)"
 
-            found.append((stage, source.nome, check))
+            found.append(("Fontes", source.nome, check))
         return found
 
     def vault(self) -> Result:
@@ -164,58 +155,40 @@ class _Checker:
             return FAILED, f"{text}: dado antigo demais"
         return OK, text
 
-    def bulletins(self) -> Result:
-        published = list_published(self.state.root)
-        if not published:
-            return PENDING, "sai na primeira atualização depois de um domingo"
-        broken = [p.name for p in published if not p.intact]
-        if broken:
-            return FAILED, f"alterado depois de publicado: {', '.join(broken)}"
-        return OK, f"{len(published)} publicado(s), todos iguais ao original"
+    def ledger(self) -> Result:
+        for name in (FILE, OUTCOMES):
+            broken = first_broken_line(self.state.root / name)
+            if broken:
+                return FAILED, f"{name}: a linha {broken} foi alterada ou apagada"
+        count = len(read_predictions(self.state.root))
+        return (OK, f"{count} previsões, corrente íntegra") if count else (PENDING, "vazio")
 
-    def portfolio(self) -> Result:
-        versions = list_versions(self.state.root)
-        if not versions:
-            return PENDING, "preencha em Carteira"
-        return OK, f"{len(read_version(versions[-1]))} posições na versão mais recente"
+    def package(self) -> Result:
+        folder = current_package(self.state.root)
+        if folder is None:
+            return PENDING, "clique em Atualizar e gerar pacote"
+        broken = broken_files(folder)
+        if broken:
+            return FAILED, f"{folder.name}: arquivos alterados: {', '.join(broken[:5])}"
+        texts = {p: p.read_text("utf-8") for p in folder.rglob("*.md") if p.name != "modelo.md"}
+        cut = [p.name for p, text in texts.items() if not is_complete(text)]
+        if cut:
+            return FAILED, f"arquivos cortados: {', '.join(cut)}"
+        size = sum(estimate_tokens(t) for p, t in texts.items() if p.stem in LEVEL_1)
+        limit = self.config.app.pacote.tokens_nivel_1
+        text = f"{folder.name}: {size} tokens no nível 1, de até {limit}"
+        return (OK if size <= limit else FAILED), text
+
+    def skill(self) -> Result:
+        return OK, f"{len(build_skill(self.state.root)) / 1024:.0f} KB, pronta para enviar"
 
     def price_files(self) -> Result:
         files = find_files(price_folders(self.config, self.env))
-        if not files.b3 and not files.us:
-            return PENDING, "nenhum arquivo da B3 ou do Stooq encontrado"
-        asked = ({"PETR4.SA", "BOVA11.SA"} if files.b3 else set()) | (
-            {"SPY.US"} if files.us else set()
-        )
-        history = load_history(files, asked)
-        if history.problems:
-            return FAILED, " ".join(history.problems)
-        missing = asked - set(history.series)
-        if missing:
-            return FAILED, f"não achei nos arquivos: {', '.join(sorted(missing))}"
-        ends = ", ".join(f"{n} até {s.index[-1]:%d/%m/%Y}" for n, s in history.series.items())
-        return OK, ends
-
-    def dossiers(self) -> Result:
-        count = len(list((self.state.root / "resultados/dossies").glob("*_dossie*.md")))
-        return (OK, f"{count} gravado(s)") if count else (PENDING, "gere um em Boletins")
-
-    def nefin(self) -> Result:
-        """Sem nenhum número de desempenho: só se os seis fatores chegaram."""
-        if reason := self.usable("nefin_factors"):
-            return PENDING, reason
-        missing = [f for f in FACTORS if self.last_value(f"nefin_factors:{f}") is None]
-        if missing:
-            return FAILED, f"faltam fatores: {', '.join(missing)}"
-        day = self.last_value("nefin_factors:WML")[1]
-        return OK, f"seis fatores, até {day:%d/%m/%Y}"
-
-    def experiments(self) -> Result:
-        found = list_experiments(self.state.root)
-        if found:
-            return OK, f"{len(found)} registrado(s)"
-        if self.config.experiment.regra is None:
-            return PENDING, "escolha a regra em configs/experimento.yaml"
-        return PENDING, "registre no Laboratório"
+        if not files.b3:
+            return PENDING, "nenhum arquivo da B3 encontrado: baixe pelos links em Fontes e termos"
+        years = sorted(files.b3)
+        us = "com o arquivo do Stooq" if files.us else "sem o arquivo do Stooq"
+        return OK, f"B3 de {years[0]} a {years[-1]}, {len(years)} arquivo(s), {us}"
 
     def curve(self) -> Result:
         if reason := self.usable("tesouro_direto"):
@@ -233,26 +206,6 @@ class _Checker:
         text = f"{sizes[0]} títulos prefixados e {sizes[1]} IPCA+"
         return (OK if min(sizes) >= 2 else FAILED), text
 
-    def funds(self) -> Result:
-        for source_id in ("cvm_informe_diario", "cvm_cadastro"):
-            if reason := self.usable(source_id):
-                return PENDING, reason
-        since = to_local(self.now).date() - timedelta(days=45)
-        flows, coverage = split_flows(asof_fund_flows(self.con, since, self.now))
-        if flows.empty:
-            return FAILED, "nenhum fundo classificado nos últimos 45 dias"
-        text = (
-            f"{flows['fund_class'].nunique()} classes; sem classificação: "
-            f"{fixed(coverage['sem_classe'] * 100, 1)}% do patrimônio"
-        )
-        return (OK if coverage["sem_classe"] < 0.5 else FAILED), text
-
-    def bls(self) -> Result:
-        if reason := self.usable("bls"):
-            return PENDING, reason
-        missing = [code for code in BLS_SERIES if self.last_value(f"bls:{code}") is None]
-        return (FAILED, f"faltam séries: {', '.join(missing)}") if missing else (OK, "4 séries")
-
     def vintages(self) -> Result:
         if reason := self.usable("philly_rtdsm"):
             return PENDING, reason
@@ -265,47 +218,25 @@ class _Checker:
         text = ", ".join(f"{name}: {count} versões" for name, count in counts.items())
         return (OK if min(counts.values()) > 100 else FAILED), text
 
-    def positioning(self) -> Result:
-        if reason := self.usable("cftc_cot"):
-            return PENDING, reason
-        missing = [
-            name
-            for code, name in COT_MARKETS.items()
-            if self.last_value(f"cftc_cot:{code.lower()}:alavancados") is None
-        ]
-        if missing:
-            return FAILED, f"contratos sem dado: {', '.join(missing)}"
-        return OK, f"{len(COT_MARKETS)} contratos"
-
-    def theses(self) -> Result:
-        found = list_theses(self.state.root)
-        return (OK, f"{len(found)} registrada(s)") if found else (PENDING, "opcional: tela Teses")
-
     def plan(self) -> list[tuple[str, str, Callable[[], Result]]]:
         def value(series_id, low, high, days):
             return lambda: self.plausible(series_id, low, high, days)
 
         return [
             *self.sources(),
-            ("E1", "Capturas íntegras", self.vault),
-            ("E2", "Backup", self.backup),
-            ("E3", "Viagem no tempo", self.time_travel),
-            ("E3", "Meta Selic (% ao ano)", value("bcb_sgs:432", 1, 50, 60)),
-            ("E3", "Dólar (R$)", value("bcb_sgs:1", 1, 30, 12)),
-            ("E3", "IPCA do mês (%)", value("bcb_sgs:433", -3, 5, 75)),
-            ("E4", "Boletins", self.bulletins),
-            ("E6", "Carteira", self.portfolio),
-            ("E6", "Arquivos de preço", self.price_files),
-            ("E7", "Dossiê", self.dossiers),
-            ("E8", "Fatores do NEFIN", self.nefin),
-            ("E9", "Experimentos", self.experiments),
-            ("E10", "Curva de juros", self.curve),
-            ("E10", "Fundos por classe", self.funds),
-            ("E11", "BLS: inflação e emprego", self.bls),
-            ("E11", "Juros dos EUA, 10 anos (%)", value("fed_board:RIFLGFCY10", 0.1, 20, 12)),
-            ("E11", "Versões do Fed da Filadélfia", self.vintages),
-            ("E11", "Posicionamento", self.positioning),
-            ("E12", "Teses", self.theses),
+            ("Dados", "Capturas íntegras", self.vault),
+            ("Dados", "Backup", self.backup),
+            ("Dados", "Viagem no tempo", self.time_travel),
+            ("Dados", "Meta Selic (% ao ano)", value("bcb_sgs:432", 1, 50, 60)),
+            ("Dados", "Dólar (R$)", value("bcb_sgs:1", 1, 30, 12)),
+            ("Dados", "IPCA do mês (%)", value("bcb_sgs:433", -3, 5, 75)),
+            ("Dados", "Juros dos EUA, 10 anos (%)", value("fed_board:RIFLGFCY10", 0.1, 20, 12)),
+            ("Dados", "Curva de juros do Brasil", self.curve),
+            ("Dados", "Versões do Fed da Filadélfia", self.vintages),
+            ("Dados", "Arquivos de preço", self.price_files),
+            ("Pacote", "Pacote atual", self.package),
+            ("Pacote", "Registro de previsões", self.ledger),
+            ("Pacote", "Skill para o Claude", self.skill),
         ]
 
 
@@ -318,7 +249,7 @@ def run_checks(state: State, config: Config, env: EnvSettings) -> CheckReport:
     path = database_path(state.root)
     if not path.exists():
         report.checks.append(
-            Check("E3", "Banco", PENDING, "ainda não existe: aceite uma fonte e atualize")
+            Check("Dados", "Banco", PENDING, "ainda não existe: aceite uma fonte e atualize")
         )
     else:
         with open_db(path) as con:
@@ -329,13 +260,12 @@ def run_checks(state: State, config: Config, env: EnvSettings) -> CheckReport:
                     log_event(logging.ERROR, f"conferência falhou: {name}", exc)
                     result, detail = FAILED, f"{type(exc).__name__}: {exc}"
                 report.checks.append(Check(stage, name, result, " ".join(detail.split())))
-        report.checks.sort(key=lambda c: int(c.stage[1:]))
     lines = [
         f"# Conferência do GII, {now:%d/%m/%Y %H:%M}",
         "",
         f"Versão: {code_version(state.root)}. {report.summary()}",
         "",
-        "| Etapa | Item | Resultado | Detalhe |",
+        "| Parte | Item | Resultado | Detalhe |",
         "|---|---|---|---|",
         *(
             f"| {c.stage} | {c.name} | {c.state} | {c.detail.replace('|', '/')} |"

@@ -1,5 +1,5 @@
 ; Instalador do GII (Inno Setup 6). Montado por .github/workflows/release.yml
-; Nunca apaga nem substitui: dados, resultados, logs, .env, app.yaml e experimento.yaml.
+; Nunca apaga nem substitui: dados, pacotes, respostas, cache, resultados, logs, .env e app.yaml.
 [Setup]
 AppId={{6B0B7E0F-3C0D-4B6E-9A55-6A1D0C7F2E61}
 AppName=GII
@@ -31,9 +31,8 @@ Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\src"
 
 [Files]
-Source: "..\pacote\*"; DestDir: "{app}"; Excludes: "\configs\app.yaml,\configs\experimento.yaml,\.env"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\pacote\*"; DestDir: "{app}"; Excludes: "\configs\app.yaml,\.env"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\pacote\configs\app.yaml"; DestDir: "{app}\configs"; Flags: onlyifdoesntexist uninsneveruninstall
-Source: "..\pacote\configs\experimento.yaml"; DestDir: "{app}\configs"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "..\pacote\.env"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
