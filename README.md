@@ -4,6 +4,12 @@ Programa local e pessoal que guarda **o que se sabia em cada data**, resume a se
 
 > **Estado:** todas as etapas implementadas, menos a E5, em espera. Falta o teste com dados reais. O andamento está em `PROGRESS.md`.
 
+## Instalar sem Python nem Git
+
+Baixe `GII-Setup.exe` em [Releases](https://github.com/ehmafra-cloud/gii/releases/latest) e avance até o fim. O programa fica em `C:\GII`. Instalar uma versão nova ou desinstalar não apaga `dados/`, `resultados/`, `.env`, `configs/app.yaml` nem `configs/experimento.yaml`. Os comandos abaixo funcionam ali como `C:\GII\gii.bat <comando>`.
+
+O resto deste arquivo é para quem usa a pasta do repositório.
+
 ## Preparar o ambiente (Windows)
 
 Precisa de Python 3.12 e Git. No PowerShell ou no CMD:

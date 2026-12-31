@@ -68,3 +68,6 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-31 | E11 | Versão do Fed da Filadélfia vale a partir do dia seguinte ao fim do mês do rótulo: a planilha não informa o dia exato | proposta |
 | 2026-12-31 | E12 | O boletim só detecta mudanças no dólar e no juro de 10 anos dos EUA, porque preços de ativos não são guardados | proposta |
 | 2026-12-31 | Todas | `gii verify` e `testar_tudo.bat`, fora da especificação: conferem cada etapa com os dados reais | pedido do usuário |
+| 2026-12-31 | Todas | Merge da E6 à E13 na `main`, com CI verde | aprovada pelo usuário |
+| 2026-12-31 | Instalador | Pedido do usuário, fora da especificação. Python próprio dentro da pasta, em vez de um único arquivo congelado, porque o GII abre outros processos do Python | proposta |
+| 2026-12-31 | Instalador | Sem assinatura digital, que é paga: o Windows mostra um aviso na primeira abertura | aberta |

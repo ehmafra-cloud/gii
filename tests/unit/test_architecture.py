@@ -82,3 +82,13 @@ def test_only_the_database_module_opens_the_database():
     for path in sorted(PACKAGE.rglob("*.py")):
         if path != allowed:
             assert database_opens(path.read_text("utf-8")) == [], path
+
+
+def test_version_is_the_same_everywhere():
+    """O instalador e a tela mostram a mesma versão."""
+    import tomllib
+
+    import gii
+
+    project = tomllib.loads((PACKAGE.parents[1] / "pyproject.toml").read_text("utf-8"))["project"]
+    assert project["version"] == gii.__version__

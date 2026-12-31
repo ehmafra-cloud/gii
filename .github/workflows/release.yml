@@ -1,0 +1,45 @@
+name: Instalador
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["installer/**", ".github/workflows/release.yml", "requirements.lock", "pyproject.toml"]
+
+permissions:
+  contents: read
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Montar
+        shell: pwsh
+        run: ./installer/montar.ps1
+      - name: Instalar, usar, atualizar e desinstalar
+        shell: pwsh
+        run: ./installer/testar.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GII-Setup
+          path: saida/*
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: instalador
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: GII-Setup
+          path: saida
+      - name: Publicar a versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" saida/* --title "GII ${GITHUB_REF_NAME#v}" --notes-file installer/NOTAS.md --verify-tag
