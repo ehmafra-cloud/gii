@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
+from filelock import FileLock
 from helpers import accept, attempts, clock_at, fake_connector, make_runner, open_state
 from replies import answer, good_block
 from streamlit.testing.v1 import AppTest
@@ -199,3 +200,18 @@ def test_saved_reply_has_only_known_fields(built):
     open_screen("painel")
     saved = json.loads(next((ready / "dados/estado/respostas").glob("*.json")).read_text("utf-8"))
     assert "html" not in saved["resposta"]
+
+
+def test_panel_follows_work_started_before_leaving_the_screen(root):
+    """Clicar, sair e voltar mostra o andamento, sem oferecer um segundo clique."""
+    state = open_state(root, Clock())
+    lock = FileLock(str(root / "dados/estado/update.lock"))
+    with lock:
+        state.append("execucoes", {"event": "start", "kind": "update", "code_version": "x"})
+        screen = open_screen("painel")
+        assert not screen.exception
+        assert "Atualização em andamento" in values(screen.markdown)
+        assert button(screen, "Atualizar e gerar pacote").disabled
+    screen = open_screen("painel")
+    assert "Atualização em andamento" not in values(screen.markdown)
+    assert not button(screen, "Atualizar e gerar pacote").disabled

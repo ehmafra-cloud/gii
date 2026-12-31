@@ -6,11 +6,13 @@ import streamlit as st
 
 from gii.core.config import ActiveSource
 from gii.core.processes import open_folder, read_progress, start_command
+from gii.data.runs import is_working
+from gii.data.state import moment
 from gii.package.publish import current_package, read_manifest
 from gii.package.skill import FILE, build_skill
 from gii.reply.beliefs import list_replies
 from gii.reply.inbox import scan
-from gii.report.health import RUN_STATUS, executions
+from gii.report.health import RUN_STATUS, Execution, executions
 from gii.server.bundle import FILE as EXTENSION
 from gii.server.bundle import build_bundle
 from gii.sources.price_files import missing_years
@@ -18,6 +20,7 @@ from gii.sources.terms import SourceStatus, current_acks, pending_group, source_
 from gii.ui.components import Context, empty_state, open_context, run_view, status_badge
 
 OLD_DAYS = 10
+NEXT_STEP = timedelta(seconds=20)  # entre baixar e calcular a trava fica solta por um instante
 PROMPT = (
     "Analise o pacote do GII, usando a habilidade gii-analista se ela estiver instalada. "
     "Me explique em português simples para onde a economia está indo, os cenários, os riscos e as "
@@ -50,6 +53,40 @@ def run_everything(context: Context) -> None:
         box.update(label=label, state="complete" if code == 0 else "error")
     st.session_state["terminou"] = code
     st.rerun()
+
+
+def last_work(context: Context) -> Execution | None:
+    """A execução mais recente que começou de verdade: clique repetido não conta."""
+    runs = executions(context.state.read("execucoes"), context.clock.now())
+    return next((r for r in runs if r.status != "busy"), None)
+
+
+def in_progress(context: Context) -> bool:
+    if is_working(context.root):
+        return True
+    work = last_work(context)
+    downloaded = work is not None and work.kind == "update" and work.ended is not None
+    return downloaded and context.clock.now() - work.ended < NEXT_STEP
+
+
+@st.fragment(run_every=2)
+def follow(context: Context) -> None:
+    """Mostra o trabalho começado antes de você sair desta tela."""
+    if not in_progress(context):
+        st.session_state["acompanhou"] = True
+        st.rerun()
+    work = last_work(context)
+    with st.container(border=True):
+        st.markdown("**Atualização em andamento.** Ela continua mesmo se você sair desta tela.")
+        if work is not None and work.kind == "package" and work.ended is None:
+            step = read_progress(context.root)
+            st.markdown(f"Calculando: {step.get('passo', 'começando')}")
+            st.progress(0.5 + 0.5 * min(step.get("parte", 0.0), 1.0))
+        elif work is not None:
+            attempts = context.state.read("tentativas")
+            done = sum(1 for a in attempts if moment(a) >= work.started)
+            st.markdown(f"Baixando os dados: {done} itens verificados")
+        st.caption("Não precisa clicar de novo. A tela avisa quando terminar.")
 
 
 def show_package(context: Context) -> None:
@@ -124,14 +161,23 @@ def render() -> None:
     for received in scan(context.state):
         icon = ":material/check_circle:" if received.result else ":material/warning:"
         st.info(f"{received.file}: {received.text()}", icon=icon)
+    working = in_progress(context)
     if st.button(
-        "Atualizar e gerar pacote", type="primary", icon=":material/bolt:", width="stretch"
+        "Atualizar e gerar pacote",
+        type="primary",
+        icon=":material/bolt:",
+        width="stretch",
+        disabled=working,
     ):
         run_everything(context)
+    if working:
+        follow(context)
+    elif st.session_state.pop("acompanhou", False) and (work := last_work(context)):
+        st.session_state["terminou"] = 0 if work.status == "ok" else 1
     if (code := st.session_state.pop("terminou", None)) is not None:
-        runs = executions(context.state.read("execucoes"), context.clock.now())
-        message = runs[0].summary.get("message", "") if runs else ""
-        result = RUN_STATUS.get(runs[0].status, "") if runs else ""
+        work = last_work(context)
+        message = work.summary.get("message", "") if work else ""
+        result = RUN_STATUS.get(work.status, "") if work else ""
         (st.success if code == 0 else st.warning)(f"{result}. {message}".strip())
     show_package(context)
 
