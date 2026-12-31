@@ -387,6 +387,7 @@ def run_contradictions(study: Study) -> None:
     text = "\n".join(lines) or "Nenhuma das regras encontrou contradição hoje."
     text += f"\n\n{len(rules)} regras; {len(skipped)} sem dado para conferir."
     title = "Sinais que discordam"
+    study.results["contradicoes"] = lines  # a pergunta de controle conta quantas há
     study.section("05_contradicoes_e_lacunas", 0, title, text, essential=True)
 
 
