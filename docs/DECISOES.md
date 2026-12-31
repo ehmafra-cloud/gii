@@ -4,6 +4,13 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 
 | Data | Etapa | Decisão ou dúvida | Estado |
 |---|---|---|---|
+| 2026-12-31 | 2.0 B | PIB em tempo real em duas etapas (componentes principais e Kalman), e não `DynamicFactorMQ`: erro 4% maior no teste sintético da especificação e centenas de vezes mais rápido, o que permite refazer a previsão em 180 meses do passado a cada pacote | feita |
+| 2026-12-31 | 2.0 B | As trajetórias do modelo conjunto são deslocadas para o centro das previsões do GII (Focus, curva e modelos). A forma e as correlações não mudam. Sem isso, o modelo sozinho levava a Selic a 16% quando a pesquisa dizia 12,75% | feita |
+| 2026-12-31 | 2.0 B | Probabilidade usada = média simples entre história e modelo. O ajuste do peso pelo acerto passado espera o livro de previsões ter casos vencidos | feita |
+| 2026-12-31 | 2.0 B | Nível 1 do pacote com até 30 mil tokens estimados, e não 25 mil: a conta de tokens é muito conservadora em tabela, e o limite cortava os diagnósticos | feita |
+| 2026-12-31 | 2.0 B | Efeito dos cenários: a segunda conta usa os trimestres do passado que caíram na mesma situação, e não as 12 épocas parecidas, que dariam 2 ou 3 casos por célula | feita |
+| 2026-12-31 | 2.0 B | Recessão nos EUA (M04): o alvo é o alarme de Sahm, porque a lista oficial de recessões só vem na planilha do Fed de Nova York | feita |
+| 2026-12-31 | 2.0 B | Ficaram de fora, por exigirem fonte bloqueada ou por terem pouco retorno: M07 (atividade semanal), M17 (demanda ou oferta), séries de Cleveland, NFCI e volatilidade estocástica | feita |
 | 2026-12-31 | 2.0 Todas | A especificação 2.0 (`docs/02`) passa a valer. As decisões da 0.2.0 abaixo seguem só onde o código continua | aprovada |
 | 2026-12-31 | 2.0 A | `pct` e `z` mantêm o mesmo nome também nas séries com tendência, em que são calculados sobre a variação de 12 meses; o painel diz isso na coluna da escala | feita |
 | 2026-12-31 | 2.0 A | Fontes deixadas de fora: Fed de Chicago (os termos proíbem software), BCE (mostrou verificação de robô), Cboe, JKP, Ipeadata, resultado do Tesouro (RTN), PED, Feds de Atlanta, Cleveland e São Francisco e a pesquisa SPF. Motivo de cada uma em `configs/fontes.yaml` | feita |
