@@ -116,11 +116,13 @@ def restore_backup(state: State, source: Path) -> CopyReport:
             files, amount = _copy_missing(source / name, inside(root, name))
             copied, size = copied + files, size + amount
     for path in _files(source / STATE_FOLDER):
-        target = inside(root, f"{STATE_FOLDER}/{path.name}")
+        name = path.relative_to(source / STATE_FOLDER).as_posix()
+        target = inside(root, f"{STATE_FOLDER}/{name}")
         target.parent.mkdir(parents=True, exist_ok=True)
         with FileLock(f"{target}.lock"):
             old, new = path.read_bytes(), target.read_bytes() if target.is_file() else b""
-            merged = merge_records(old, new)
+            # Só o .jsonl cresce. Os outros registros são gravados uma vez e não mudam.
+            merged = merge_records(old, new) if path.suffix == ".jsonl" else old
             if merged != new:
                 _write_checked(target, merged)
                 updated += 1
@@ -253,10 +255,11 @@ def _checked_records(root: Path, folder: Path) -> dict[str, bytes]:
     local = {}
     for path in _files(root / STATE_FOLDER):
         with FileLock(f"{path}.lock"):
-            local[path.name] = path.read_bytes()
+            local[path.relative_to(root / STATE_FOLDER).as_posix()] = path.read_bytes()
     for path in _files(folder / STATE_FOLDER):
         saved = path.read_bytes()
-        if not local.get(path.name, b"").startswith(saved):
+        name = path.relative_to(folder / STATE_FOLDER).as_posix()
+        if not local.get(name, b"").startswith(saved):
             raise GiiError(
                 f"o registro {path.name} daqui está menor ou diferente do que está no backup",
                 "Registro nunca encolhe. O backup não foi tocado. Se você perdeu dados, "

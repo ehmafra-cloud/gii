@@ -19,6 +19,8 @@ class FetchTask:
     headers: dict[str, str] = field(repr=False)
     every: str  # "once", "day", "week" ou "month"
     may_be_missing: bool = False  # 404 vira not_published, não falha
+    key_param: str = ""  # nome do parâmetro da chave, se a fonte não aceitar no cabeçalho
+    must_contain: str = ""  # sem este texto, a resposta 200 é uma mensagem de erro
 
 
 SERIES_COLUMNS = ["series_id", "name", "unit", "currency", "frequency"]
@@ -33,6 +35,18 @@ class ParsedCapture:
     covers: tuple[date, date] | None  # intervalo de datas que a captura cobre
     series: pd.DataFrame  # SERIES_COLUMNS
     observations: pd.DataFrame  # OBSERVATION_COLUMNS
+    tables: dict[str, pd.DataFrame] = field(default_factory=dict)  # tabelas próprias da fase 2
+
+
+def only_tables(scope: str, **tables: pd.DataFrame) -> ParsedCapture:
+    """Captura que não vira série: só preenche tabelas próprias."""
+    return ParsedCapture(
+        scope,
+        None,
+        pd.DataFrame(columns=SERIES_COLUMNS),
+        pd.DataFrame(columns=OBSERVATION_COLUMNS),
+        tables,
+    )
 
 
 class Connector(Protocol):

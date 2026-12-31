@@ -14,6 +14,13 @@ from gii.sources.cvm import (
 )
 from gii.sources.nefin import NefinConnector
 from gii.sources.tesouro import TesouroConnector
+from gii.sources.usa import (
+    BeaConnector,
+    BlsConnector,
+    CftcConnector,
+    FedBoardConnector,
+    PhillyConnector,
+)
 
 CONNECTORS: dict[str, Callable[[ActiveSource], Connector]] = {
     "bcb_sgs": SgsConnector,
@@ -25,6 +32,11 @@ CONNECTORS: dict[str, Callable[[ActiveSource], Connector]] = {
     "cvm_dfp": YearlyConnector,
     "cvm_itr": YearlyConnector,
     "cvm_cda": PortfolioConnector,
+    "bls": BlsConnector,
+    "bea": BeaConnector,
+    "fed_board": FedBoardConnector,
+    "philly_rtdsm": PhillyConnector,
+    "cftc_cot": CftcConnector,
 }
 
 

@@ -81,6 +81,35 @@ svg .linha { fill: none; stroke: var(--destaque); stroke-width: 2; }
 {% endif %}
 {% endif %}
 
+{% if b.detections %}
+<h2>O que mudou</h2>
+<p>Convites a investigar, e não sinais. O GII não atribui causa.</p>
+<ul>
+{% for d in b.detections %}
+<li>{{ d }}.</li>
+{% endfor %}
+</ul>
+
+{% endif %}
+{% if b.theses %}
+<h2>Suas teses</h2>
+<ul>
+{% for t in b.theses %}
+<li{% if t.state == 'vencida' %} class="atencao"{% endif %}>{{ t.title }}: {{ t.state }}, prazo {{ t.due }}{% if t.state == 'vencida' %}, sem avaliação{% endif %}.</li>
+{% endfor %}
+</ul>
+
+{% endif %}
+{% if b.signals %}
+<h2>Experimentos</h2>
+<ul>
+{% for s in b.signals %}
+<li>{{ s.name }}: {{ s.decision }}{% if s.tracking %}. Acompanhamento: {{ s.tracking }}{% endif %}.</li>
+{% endfor %}
+</ul>
+<p>Nenhum resultado aqui é recomendação. O acompanhamento testa a operação e não prova retorno.</p>
+
+{% endif %}
 <h2>Saúde dos dados</h2>
 <div class="tabela"><table>
 <thead><tr><th>Fonte</th><th>Última verificação</th><th>Situação</th></tr></thead>

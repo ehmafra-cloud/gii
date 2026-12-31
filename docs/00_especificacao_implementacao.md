@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Versão** | 1.3 (30/12/2026). O que mudou está nas seções 17 e 18. **A seção 18 vale sobre o resto do documento** |
+| **Versão** | 1.4 (31/12/2026). O que mudou está nas seções 17 a 19. **As seções 18 e 19 valem sobre o resto do documento** |
 | **Base de conhecimento** | `docs/01_base_conhecimento_V0.3.md` (visão e conceitos). **Onde houver divergência, vale esta especificação** (lista na seção 16) |
 | **Destino** | Repositório `ehmafra-cloud/gii`, uma etapa por vez |
 | **Idioma** | Interface, documentação, mensagens e logs em **português do Brasil**. Nomes no código em inglês |
@@ -1750,3 +1750,15 @@ Pedido seu, em 30/12/2026: nenhum cadastro, preço de hoje consultado na hora e 
 3. Arquivo da B3: só mercado à vista, com fator de cotação; arquivo cortado vira aviso e não impede os outros.
 4. Arquivo do Stooq: ativo certo e colunas conferidas.
 5. Preço de arquivo posterior à data escolhida não é usado.
+
+---
+
+## 19. Mudanças da V1.3 para a V1.4
+
+- A pedido seu, as etapas E7 a E13 foram feitas de uma vez, antes do ponto de decisão, para testar tudo junto. O ponto de decisão continua valendo para **usar** a fase 2.
+- **BLS** pela API 1.0, sem cadastro, com três anos de histórico. **BEA** segue exigindo chave e fica desligado sem ela.
+- **CFTC:** `https://publicreporting.cftc.gov/resource/gpe5-46if.json`, seis contratos. **Fed:** só o pacote de títulos por prazo. **Filadélfia:** `routputMvQd.xlsx` e `pcpiMvMd.xlsx`.
+- Tabela `vintages`, para as versões que a própria fonte publica. A versão vale a partir do dia seguinte ao fim do mês do rótulo.
+- `fund_daily` e `fund_registry` sem PRIMARY KEY, porque a leitura já garante a chave.
+- No boletim, detecções só do dólar e do juro de 10 anos dos EUA, porque preços de ativos não são guardados.
+- `gii verify` e `testar_tudo.bat` conferem cada etapa com os dados reais. O roteiro está em `docs/ROTEIRO_DE_TESTES.md`.

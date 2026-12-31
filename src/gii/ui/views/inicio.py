@@ -68,8 +68,8 @@ def render() -> None:
 
     st.header("Primeiros passos")
     st.caption(
-        "O programa está na etapa E6: mostra os dados no **Explorador**, resume cada semana "
-        "encerrada em **Boletins** e calcula valor e concentração da sua **Carteira**."
+        "Depois dos passos abaixo, tudo o que o GII captura aparece nas telas do menu, e cada "
+        "semana encerrada vira um boletim."
     )
     for number, (title, guidance) in enumerate(STEPS, start=1):
         with st.container(border=True):

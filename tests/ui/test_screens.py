@@ -15,9 +15,12 @@ def open_screen(view: str) -> AppTest:
     return screen.switch_page(f"views/{view}.py").run()
 
 
-@pytest.mark.parametrize(
-    "view", ["inicio", "fontes", "saude", "explorador", "boletins", "carteira", "ajuda"]
-)
+PHASE_1 = ["inicio", "fontes", "saude", "explorador", "boletins", "carteira", "ajuda"]
+PHASE_2 = ["juros", "fundos", "macro_eua", "posicionamento", "mudancas", "teses"]
+VIEWS = [*PHASE_1, *PHASE_2, "sinais", "laboratorio"]
+
+
+@pytest.mark.parametrize("view", VIEWS)
 def test_screen_opens_with_explanation(root, view):
     screen = open_screen(view)
     assert not screen.exception and not screen.error

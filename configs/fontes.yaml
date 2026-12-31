@@ -248,11 +248,11 @@ fontes:
     captura_na_etapa: E11
     leitura_na_etapa: E11
     frequencia: mensal
-    acesso: "API pública do BLS (confirmar na E11)"
-    limites: "Limites de uso a confirmar na documentação"
+    acesso: "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+    limites: "Versão 1.0 da API, sem cadastro: 25 consultas por dia. Cada consulta traz os três anos mais recentes"
     tamanho: "pequeno"
     intervalo_minimo_s: 2
-    chave: BLS_API_KEY
+    chave: null
     termos_url: https://www.bls.gov/developers/termsOfService.htm
     leitura_dos_termos: "Exige citar a data de acesso e exibir um aviso. Não fala de armazenamento"
     atribuicao: "Fonte: BLS.gov. BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov."
@@ -284,9 +284,9 @@ fontes:
     captura_na_etapa: E11
     leitura_na_etapa: E11
     frequencia: diaria
-    acesso: "https://www.federalreserve.gov/datadownload/ (publicação H15, saída CSV)"
-    limites: "Pedir só as séries usadas: o pacote completo passa de 60 MB"
-    tamanho: "pequeno, se filtrado"
+    acesso: "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=&from=&to=&filetype=csv&label=include&layout=seriescolumn&type=package"
+    limites: "Só o pacote de títulos do Tesouro por prazo, com cerca de 1 MB, em vez da publicação inteira"
+    tamanho: "menos de 100 MB por ano"
     intervalo_minimo_s: 5
     chave: null
     termos_url: https://www.federalreserve.gov/disclaimer.htm
@@ -302,8 +302,8 @@ fontes:
     captura_na_etapa: E11
     leitura_na_etapa: E11
     frequencia: mensal
-    acesso: "https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/real-time-data-set-for-macroeconomists"
-    limites: "Arquivos por variável; escolher as usadas na E11"
+    acesso: "https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/real-time-data/data-files/xlsx/"
+    limites: "Uma planilha por variável. O GII usa PIB real (routputMvQd) e inflação (pcpiMvMd), com versões mensais"
     tamanho: "pequeno"
     intervalo_minimo_s: 5
     chave: null
@@ -320,7 +320,7 @@ fontes:
     captura_na_etapa: E11
     leitura_na_etapa: E11
     frequencia: semanal
-    acesso: "API em https://publicreporting.cftc.gov (confirmar na E11)"
+    acesso: "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
     limites: "Publicado às sextas, com dados da terça anterior"
     tamanho: "pequeno"
     intervalo_minimo_s: 2

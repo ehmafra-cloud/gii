@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 
 from gii.core.config import ActiveSource, SourceCatalog
 from gii.core.logs import log_event
@@ -46,6 +47,18 @@ FROM received
 QUALIFY ROW_NUMBER() OVER (
   PARTITION BY series_id, valid_start, valid_end ORDER BY position DESC) = 1
 """
+
+
+# Tabelas próprias da fase 2: (chave, valores). Gravam só o que mudou, como as séries.
+# Sem PRIMARY KEY: a chave já sai única daqui, e o índice de milhões de linhas pesaria à toa.
+TABLES = {
+    "vintages": (("series_id", "valid_start", "valid_end", "published_at"), ("value",)),
+    "fund_daily": (
+        ("cnpj", "subclass", "ref_date"),
+        ("net_worth", "quota", "inflow", "outflow", "holders"),
+    ),
+    "fund_registry": (("cnpj",), ("name", "fund_class", "is_fund_of_funds")),
+}
 
 
 @dataclass(frozen=True)
@@ -220,12 +233,48 @@ def store(con, meta: dict, parsed: ParsedCapture) -> int:
         check_jumps(con, capture_id)
     con.unregister("received_frame")
     con.unregister("series_frame")
+    for table, content in parsed.tables.items():
+        rows += _store_table(con, table, content, at, capture_id)
     return rows
+
+
+def _store_table(con, table: str, content: pd.DataFrame, at: datetime, capture_id: str) -> int:
+    keys, values = TABLES[table]
+    key_list, value_list = ", ".join(keys), ", ".join(values)
+    con.register(
+        "table_frame", content.reset_index(drop=True).rename_axis("position").reset_index()
+    )
+    con.execute(
+        f"CREATE OR REPLACE TEMP TABLE incoming_table AS SELECT {key_list}, {value_list} "
+        f"FROM table_frame QUALIFY ROW_NUMBER() OVER "
+        f"(PARTITION BY {key_list} ORDER BY position DESC) = 1"
+    )
+    con.unregister("table_frame")
+    kinds = {name: kind for name, kind, *_ in con.execute(f"DESCRIBE {table}").fetchall()}
+    new = ", ".join(f"CAST(n.{name} AS {kinds[name]}) AS {name}" for name in (*keys, *values))
+    changed = " OR ".join(
+        f"o.{name} IS DISTINCT FROM CAST(n.{name} AS {kinds[name]})" for name in values
+    )
+    same = " AND ".join(f"t.{name} = CAST(i.{name} AS {kinds[name]})" for name in keys)
+    joined = " AND ".join(f"o.{name} = CAST(n.{name} AS {kinds[name]})" for name in keys)
+    return con.execute(
+        f"""
+        INSERT INTO {table} ({key_list}, {value_list}, available_at, capture_id)
+        SELECT {new}, $at, $capture_id FROM incoming_table n
+        LEFT JOIN (
+          SELECT t.* FROM {table} t SEMI JOIN incoming_table i ON {same}
+          QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY {", ".join("t." + name for name in keys)} ORDER BY t.available_at DESC) = 1
+        ) o ON {joined}
+        WHERE o.capture_id IS NULL OR {changed}
+        """,
+        {"at": at, "capture_id": capture_id},
+    ).fetchall()[0][0]
 
 
 def _clear_source(con, source_id: str) -> None:
     con.execute("BEGIN")
-    for table in ("observations", "warnings"):
+    for table in ("observations", "warnings", *TABLES):
         con.execute(
             f"DELETE FROM {table} WHERE starts_with(capture_id, $prefix)",
             {"prefix": f"{source_id}/"},

@@ -12,6 +12,7 @@ from helpers import (
     open_state,
     raw_files,
 )
+from phase2 import daily_zip
 from typer.testing import CliRunner
 
 import gii.data.backup as backup_module
@@ -217,7 +218,7 @@ def test_cvm_plan_and_file_not_published_yet(root):
     accept(root, clock_at(2027, 1, 4), source)
     with respx.mock(assert_all_called=False) as mock:
         january = mock.get(f"{base}202701.zip").respond(404)
-        others = mock.get(url__startswith=base).respond(200, content=b"PK\x03\x04")
+        others = mock.get(url__startswith=base).respond(200, content=daily_zip())
         result = make_runner(root, clock_at(2027, 1, 4, 12)).update()
         assert result.status == "ok"
         assert result.outcomes == {"not_published": 1, "new": 11}

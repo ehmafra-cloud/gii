@@ -2,7 +2,7 @@
 
 Programa local e pessoal que guarda **o que se sabia em cada data**, resume a semana num boletim e mostra os riscos da sua carteira.
 
-> **Estado:** etapa E6. O GII captura, guarda e copia os dados, mostra as séries no **Explorador**, resume cada semana encerrada em **Boletins** e calcula valor, concentração e risco da sua **Carteira**. O andamento está em `PROGRESS.md`.
+> **Estado:** todas as etapas implementadas, menos a E5, em espera. Falta o teste com dados reais. O andamento está em `PROGRESS.md`.
 
 ## Preparar o ambiente (Windows)
 
@@ -26,6 +26,7 @@ O último comando deve terminar com **VERDE**.
 | `iniciar_gii.bat` | Abre a interface | E0 |
 | `atualizar_dados.bat` | Captura os dados do dia | E1 |
 | `rodar_testes.bat` | Confere o programa | já funciona |
+| `testar_tudo.bat` | Confere o programa, as fontes e os seus dados, e grava `logs/teste_completo.txt` | E13 |
 
 Para trocar entre claro e escuro, use o menu de três pontos, no alto à direita.
 
@@ -44,6 +45,9 @@ Rode com `.venv\Scripts\gii <comando>`:
 | `gii fetch <fonte>` | Captura uma fonte agora, sem olhar a periodicidade |
 | `gii rebuild` | Refaz o banco a partir das capturas guardadas |
 | `gii bulletin` | Gera os boletins que faltam. Com `--republish 2027-S03`, cria uma nova edição ao lado da original |
+| `gii dossier` | Grava um texto para você levar a uma IA. Com `--valores`, inclui totais em reais |
+| `gii verify` | Confere cada etapa com os seus dados |
+| `gii exp list`, `register`, `run`, `open` | Experimentos do Laboratório |
 | `gii backup` | Copia seus dados para a pasta de backup |
 | `gii restore <pasta>` | Traz um backup de volta, só numa instalação sem capturas |
 | `gii purge <fonte>` | Apaga os dados de uma fonte, aqui e no backup, quando a licença termina |

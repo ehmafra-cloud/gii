@@ -5,13 +5,14 @@ import logging
 import streamlit as st
 
 from gii.core.clock import Clock, to_local
-from gii.core.config import load_env
+from gii.core.config import load_config, load_env
 from gii.core.diagnostics import code_version, describe_error, versions, write_diagnostic
 from gii.core.logs import log_event, recent_errors
 from gii.core.paths import project_root
 from gii.core.redact import redact
 from gii.data.state import State
 from gii.report.health import RUN_STATUS, executions
+from gii.report.verify import run_checks
 from gii.ui.components import empty_state, explain_box, kpi_card, run_view
 
 GLOSSARY = {
@@ -28,6 +29,13 @@ GLOSSARY = {
     "Diagnóstico": "Arquivo de texto, sem chaves, para colar quando você pedir ajuda.",
     "Fonte": "Quem publica o dado, como o Banco Central ou a CVM.",
     "Revisão": "Mudança que a fonte faz num número já publicado.",
+    "Curva de juros": "As taxas dos títulos conforme o prazo até o vencimento.",
+    "DSR": "Chance de o resultado de um teste ser real, descontadas as tentativas feitas.",
+    "Dossiê": "Texto que você leva a uma IA. O GII não envia nada.",
+    "Fator": "Retorno de uma carteira teórica que isola uma característica, como momentum.",
+    "Período reservado": "Parte do histórico que fica oculta até o teste final, para não viciar.",
+    "Portão": "Exigência que um experimento precisa cumprir antes de ser aprovado.",
+    "Tese": "Hipótese escrita antes, com prazo e critério para desistir.",
     "Volatilidade": "O quanto o preço costuma oscilar, em base anual.",
     "Viagem no tempo": "Consulta que mostra só o que o GII já conhecia numa data escolhida.",
 }
@@ -48,6 +56,23 @@ def render() -> None:
         st.success(f"Gravado em logs/{path.name}", icon=":material/check_circle:")
         with st.expander("Ver o conteúdo"):
             st.code(text, language="markdown", wrap_lines=True)
+
+    st.header("Conferência geral")
+    st.markdown(
+        "Confere cada etapa com os **seus** dados e grava um relatório em logs/. Nada é baixado "
+        "nem alterado."
+    )
+    if st.button("Conferir tudo", icon=":material/checklist:"):
+        with st.spinner("Conferindo. Pode levar um minuto."):
+            report = run_checks(state, load_config(root), load_env(root))
+        st.markdown(f"**{report.summary()}** Gravado em logs/{report.path.name}")
+        st.dataframe(
+            [
+                {"Etapa": c.stage, "Item": c.name, "Resultado": c.state, "Detalhe": c.detail}
+                for c in report.checks
+            ],
+            hide_index=True,
+        )
 
     st.header("Erros recentes")
     history = recent_errors(root, limit=5)

@@ -228,6 +228,9 @@ class Runner:
                 )
                 self._record(source.id, task.resource, "quota", outcomes, error=error)
                 return
+            if task.key_param:
+                key = self.env.keys.get(source.chave or "", "")
+                task = replace(task, params={**task.params, task.key_param: key})
             used += self._capture_task(task, source.intervalo_minimo_s, downloader, outcomes)
 
     def _capture_task(
@@ -261,6 +264,8 @@ class Runner:
             details["bytes"] = len(response.content)
             try:
                 check_content(task.ext, response.content)
+                if task.must_contain and task.must_contain.encode() not in response.content:
+                    raise InvalidContent("a fonte respondeu com uma mensagem de erro")
                 saved = save_capture(
                     self.root,
                     task.source_id,

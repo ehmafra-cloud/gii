@@ -48,6 +48,34 @@ E mais {{ b.more_revisions }} revisão(ões), que podem ser vistas no Explorador
 {% endif %}
 {% endif %}
 
+{% if b.detections %}
+## O que mudou
+
+Convites a investigar, e não sinais. O GII não atribui causa.
+
+{% for d in b.detections %}
+- {{ d }}.
+{% endfor %}
+
+{% endif %}
+{% if b.theses %}
+## Suas teses
+
+{% for t in b.theses %}
+- {{ t.title }}: {{ t.state }}, prazo {{ t.due }}{% if t.state == 'vencida' %}, sem avaliação{% endif %}.
+{% endfor %}
+
+{% endif %}
+{% if b.signals %}
+## Experimentos
+
+{% for s in b.signals %}
+- {{ s.name }}: {{ s.decision }}{% if s.tracking %}. Acompanhamento: {{ s.tracking }}{% endif %}.
+{% endfor %}
+
+Nenhum resultado aqui é recomendação. O acompanhamento testa a operação e não prova retorno.
+
+{% endif %}
 ## Saúde dos dados
 
 | Fonte | Última verificação | Situação |

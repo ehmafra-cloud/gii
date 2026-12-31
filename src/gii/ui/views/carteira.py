@@ -40,6 +40,7 @@ from gii.sources.registry import find_source
 from gii.sources.terms import SourceStatus, current_acks, source_status
 from gii.ui.components import (
     Context,
+    dossier_panel,
     empty_state,
     error_box,
     explain_box,
@@ -96,6 +97,7 @@ def render() -> None:
             valuation = evaluate(context, positions, known_at, history, quotes)
             if valuation:
                 show_summary(context, version, valuation, quotes)
+                dossier_panel(context, "carteira", valuation if is_today else None)
         with risk:
             show_risk(context, history, day)
         with simulation:

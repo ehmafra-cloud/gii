@@ -13,14 +13,14 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 | 1 | E4 | Boletim semanal | na `main`; o CI ainda não rodou |
 | 1 | E5 | Preços | em espera (especificação, seção 18) |
 | 1 | E6 | Carteira | parcial: faltam o CI e o aceite no Windows |
-| 1 | E7 | Dossiê e fechamento da fase 1 | não iniciada |
+| 1 | E7 | Dossiê e fechamento da fase 1 | parcial: faltam o CI e o aceite no Windows |
 | | | **Ponto de decisão** | |
-| 2 | E8 | Fatores e tela Sinais | não iniciada |
-| 2 | E9 | Laboratório | não iniciada |
-| 2 | E10 | Brasil: juros e fundos | não iniciada |
-| 2 | E11 | EUA e posicionamento | não iniciada |
-| 2 | E12 | Detecção e teses | não iniciada |
-| 2 | E13 | Acompanhamento e fechamento da fase 2 | não iniciada |
+| 2 | E8 | Fatores e tela Sinais | parcial: faltam o CI e o aceite no Windows |
+| 2 | E9 | Laboratório | parcial: faltam o CI e o aceite no Windows |
+| 2 | E10 | Brasil: juros e fundos | parcial: faltam o CI e o aceite no Windows |
+| 2 | E11 | EUA e posicionamento | parcial: faltam o CI e o aceite no Windows |
+| 2 | E12 | Detecção e teses | parcial: faltam o CI e o aceite no Windows |
+| 2 | E13 | Acompanhamento e fechamento da fase 2 | parcial: faltam o CI e o aceite no Windows |
 
 ## Kit inicial (30/12/2026)
 **Testado no Linux, Python 3.12:** instalação com `requirements.lock`, `ruff`, os quatro testes do esqueleto e os dois temas num app de exemplo.
@@ -110,6 +110,20 @@ Atualize ao fim de cada etapa, com o modelo da seção 12 da especificação.
 **Decisões e dúvidas:** ver docs/DECISOES.md
 **Pendências para o usuário:** baixar o arquivo do Stooq até 31/12/2026; responder os termos da lista da brapi; preencher a carteira e comparar com a corretora.
 **Como retomar:** conferir o aceite e pedir a E7.
+
+## E7 a E13 (31/12/2026)
+**Status:** parcial. O código está completo; faltam o CI, o teste com dados reais e o aceite do usuário.
+**Implementado:** dossiê; sinal A0, registro, execução, abertura única, portões, decisão e acompanhamento; leitura do NEFIN e da CVM; juros do Brasil e fundos; BLS, BEA, Fed, Fed da Filadélfia e CFTC; detecções; teses; oito telas novas; novas seções do boletim; `gii verify`, `gii exp` e `testar_tudo.bat`.
+**Testado com dados sintéticos:** todos os testes obrigatórios da E7 à E13, no Linux com Python 3.12, mais um percurso inteiro, da pasta vazia à restauração do backup. A lista está em `docs/ROTEIRO_DE_TESTES.md`.
+**Testado com amostras escritas à mão:** arquivos no formato de cada fonte.
+**Testado com amostras reais:** NÃO.
+**Testado ao vivo:** NÃO. Formatos conferidos em páginas oficiais: Fed, CFTC, BLS e nomes de arquivo do Fed da Filadélfia. Conferidos só por terceiros: colunas do cadastro da CVM e do NEFIN.
+**Testado no navegador (Chrome, Linux):** as oito telas novas, com dados de exemplo.
+**Testado no Windows:** NÃO.
+**NÃO testado:** qualquer fonte nova com internet; endereço das planilhas da Filadélfia sem o código que a página acrescenta; BEA, que exige chave; tempo de leitura da CVM no computador do usuário.
+**Decisões e dúvidas:** ver docs/DECISOES.md
+**Pendências para o usuário:** aceitar os termos das fontes novas, rodar `testar_tudo.bat` e enviar `logs/teste_completo.txt`; escolher a regra do experimento.
+**Como retomar:** corrigir o que o relatório apontar. A tag `v0.2.0` só depois do aceite.
 
 ## Pendências do usuário
 Ver a seção 14 da especificação.

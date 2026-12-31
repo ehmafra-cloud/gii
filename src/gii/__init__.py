@@ -1,3 +1,3 @@
-"""GII: esqueleto do pacote. O programa é criado a partir da etapa E0."""
+"""GII: informação rastreável, boletim semanal, carteira e teste honesto de sinais."""
 
-__version__ = "0.0.1"
+__version__ = "0.2.0"

@@ -57,3 +57,14 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 | 2026-12-30 | E6 | Carteira também pode ser preenchida numa tabela na tela, que gera o mesmo CSV | proposta |
 | 2026-12-30 | E6 | No boletim, ações, ETFs, FIIs e BDRs só entram com valor informado, para o boletim poder ser refeito igual | proposta |
 | 2026-12-30 | E6 | `1.234` no CSV é recusado, com pedido para escrever `1234` ou `1,234` | proposta |
+| 2026-12-31 | E7 a E13 | Implementar tudo de uma vez, numa branch só, e testar no fim. Vale sobre "uma etapa por vez" e sobre esperar o ponto de decisão da fase 2 | aprovada pelo usuário |
+| 2026-12-31 | E8 | Colunas do NEFIN aceitas em mais de uma grafia (`Rm_minus_Rf`, `rm_minus_rf`, `Rm-Rf`), porque a página não as documenta | aberta, confirmar com o arquivo real |
+| 2026-12-31 | E9 | `regra: null` continua no arquivo: escolher rígida ou moderada e aprovar os custos cabe ao usuário | aberta |
+| 2026-12-31 | E9 | O experimento rejeita a segunda abertura por família e guarda registro e resultados em `dados/estado/experimentos/`, que entram no backup | proposta |
+| 2026-12-31 | E10 | `fund_daily` e `fund_registry` sem PRIMARY KEY: a leitura já garante chave única, e o índice de milhões de linhas pesaria à toa. Medido: 2,7 milhões de linhas em 7 segundos | proposta |
+| 2026-12-31 | E10 | Fundo sem indicação de fundo de cotas no cadastro fica como "sem classificação", fora da soma | proposta |
+| 2026-12-31 | E11 | BLS pela versão 1.0 da API, sem cadastro: três anos de histórico. `BLS_API_KEY` deixa de ser necessária | proposta |
+| 2026-12-31 | E11 | BEA só funciona com chave. Sem ela, fica como "Falta a chave", e o PIB vem do Fed da Filadélfia | proposta |
+| 2026-12-31 | E11 | Versão do Fed da Filadélfia vale a partir do dia seguinte ao fim do mês do rótulo: a planilha não informa o dia exato | proposta |
+| 2026-12-31 | E12 | O boletim só detecta mudanças no dólar e no juro de 10 anos dos EUA, porque preços de ativos não são guardados | proposta |
+| 2026-12-31 | Todas | `gii verify` e `testar_tudo.bat`, fora da especificação: conferem cada etapa com os dados reais | pedido do usuário |

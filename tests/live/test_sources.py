@@ -5,6 +5,7 @@ Confere se a resposta tem o formato esperado. Não grava nada.
 """
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -28,12 +29,21 @@ def test_source_answers_in_the_expected_format(source_id):
     status = source_status(source, ack, load_env(root))
     if status not in (SourceStatus.RELEASED, SourceStatus.MANUAL):
         pytest.skip(f"{source_id}: {status}. Aceite os termos antes.")
-    task = CONNECTORS[source_id](source).plan(clock.now(), [])[0]
+    connector = CONNECTORS[source_id](source)
+    task = connector.plan(clock.now(), [])[0]
+    if task.key_param:
+        key = load_env(root).keys[source.chave]
+        task = replace(task, params={**task.params, task.key_param: key})
     with new_client() as client:
         result = Downloader(client, clock).get(task, source.intervalo_minimo_s)
     assert result.error is None and result.response.is_success, result
     content = result.response.content
     check_content(task.ext, content)
+    assert task.must_contain.encode() in content, content[:300]
+    if connector.parser_version:
+        meta = {"source_id": source_id, "resource": task.resource, "url": result.url}
+        parsed = connector.parse(meta, content)
+        assert len(parsed.observations) or any(len(t) for t in parsed.tables.values())
     if source_id == "bcb_sgs":
         assert {"data", "valor"} <= set(json.loads(content)[0])
     elif source_id == "bcb_focus":

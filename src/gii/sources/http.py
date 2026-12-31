@@ -48,7 +48,7 @@ def check_content(ext: str, content: bytes) -> None:
             json.loads(content.decode("utf-8-sig"))
         except ValueError as exc:
             raise InvalidContent("a resposta não é um JSON válido") from exc
-    elif ext == "zip":
+    elif ext in ("zip", "xlsx"):  # a planilha também é um ZIP
         if not content.startswith(b"PK"):
             raise InvalidContent("a resposta não é um arquivo ZIP")
     elif ext == "csv":

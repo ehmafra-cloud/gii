@@ -144,6 +144,113 @@ def error_box(erro: Exception, secrets: tuple[str, ...] = ()) -> None:
         st.code(details, language="text", wrap_lines=True)
 
 
+def dossier_panel(context: Context, key: str, valuation=None) -> None:
+    """Botão do dossiê, igual em Boletins e em Carteira. `valuation`: a que a tela já calculou."""
+    from gii.report.dossier import REMINDER, build_dossier
+
+    with st.expander("Gerar um dossiê para levar a uma IA", icon=":material/description:"):
+        st.markdown(
+            "Um texto com os indicadores, a carteira em percentuais e as lacunas. O GII não envia "
+            "nada: você abre, lê e cola onde quiser."
+        )
+        question = st.text_area("Sua pergunta (opcional)", key=f"pergunta_{key}")
+        values = st.checkbox(
+            "Incluir o valor em reais, só do total, por classe e por moeda", key=f"valores_{key}"
+        )
+        if st.button("Gerar dossiê", icon=":material/description:", key=f"dossie_{key}"):
+            path = build_dossier(
+                context.state,
+                context.config,
+                context.env,
+                with_values=values,
+                question=question,
+                valuation=valuation,
+            )
+            st.session_state[f"arquivo_{key}"] = str(path)
+        saved = st.session_state.get(f"arquivo_{key}")
+        if saved and Path(saved).is_file():
+            text = Path(saved).read_text("utf-8")
+            st.success(f"Gravado em resultados/dossies/{Path(saved).name}")
+            st.warning(REMINDER, icon=":material/warning:")
+            st.download_button(
+                "Baixar o dossiê", text, Path(saved).name, "text/markdown", key=f"baixar_{key}"
+            )
+            st.code(text, language="markdown", wrap_lines=True, height=400)
+
+
+def kpi_grid() -> list:
+    """Quatro lugares, dois por linha: em quatro colunas, os valores saem cortados."""
+    return [*st.columns(2), *st.columns(2)]
+
+
+def line_figure(series: dict, unit: str, height: int = 340, dates: str = "%m/%Y"):
+    """Gráfico de linhas no tema da tela. series: nome -> pd.Series."""
+    import plotly.graph_objects as go
+
+    from gii.ui.theme import current_theme, plotly_template
+
+    figure = go.Figure()
+    for name, values in series.items():
+        figure.add_scatter(x=values.index, y=values, name=name, mode="lines")
+    figure.update_layout(
+        template=plotly_template(current_theme()),
+        separators=",.",
+        yaxis_title=unit,
+        height=height,
+        margin={"l": 10, "r": 10, "t": 30, "b": 10},
+        legend={"orientation": "h", "y": 1.12},
+        showlegend=len(series) > 1,
+    )
+    if dates:
+        figure.update_xaxes(tickformat=dates)
+    return figure
+
+
+def series_points(con, series_id: str, known_at: datetime):
+    """Série conhecida em `known_at`, com a data de início do período como índice."""
+    import pandas as pd
+
+    from gii.data.asof import asof_series
+
+    data = asof_series(con, series_id, known_at)
+    data = data[data["valid_start"] <= pd.Timestamp(to_local(known_at).date())]
+    return pd.Series(data["value"].to_numpy(), index=pd.DatetimeIndex(data["valid_start"]))
+
+
+def database_or_notice(context: Context, source_ids: list[str]) -> Path | None:
+    """Caminho do banco, ou uma explicação do que falta para a tela ter dados."""
+    from gii.data.db import database_path
+    from gii.sources.registry import find_source
+
+    path = database_path(context.root)
+    names = " e ".join(find_source(context.config.sources, s).nome for s in source_ids)
+    if not path.exists():
+        empty_state(
+            "O banco ainda não existe.",
+            f"Aceite os termos ({names}) e clique em Atualizar agora, em Saúde dos dados.",
+        )
+        return None
+    return path
+
+
+def missing_data(context: Context, source_id: str) -> None:
+    from gii.sources.registry import find_source
+
+    source = find_source(context.config.sources, source_id)
+    empty_state(
+        f"Sem dados de {source.nome} nesta data.",
+        "Leia e responda os termos em Fontes e termos e clique em Atualizar agora, em Saúde dos "
+        "dados. O histórico só é conhecido a partir da primeira captura.",
+    )
+
+
+def credit(context: Context, *source_ids: str) -> None:
+    from gii.sources.registry import find_source
+
+    credits = [find_source(context.config.sources, s).atribuicao for s in source_ids]
+    st.caption(". ".join(dict.fromkeys(credits)))
+
+
 @st.cache_data(ttl=60, show_spinner=False)
 def disk_usage(root: str) -> int:
     """Espaço usado pelo GII, recontado no máximo a cada minuto."""

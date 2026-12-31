@@ -23,6 +23,8 @@ from gii.data.db import BUSY_MESSAGE, DatabaseBusy
 from gii.data.runs import RunResult, locked_run
 from gii.data.state import State
 from gii.report.bulletin import publish_pending, republish
+from gii.report.dossier import REMINDER, build_dossier
+from gii.report.verify import run_checks
 from gii.sources.registry import find_source
 from gii.sources.runner import Runner
 from gii.sources.terms import (
@@ -33,6 +35,12 @@ from gii.sources.terms import (
     reason,
     refuse_unavailable,
     source_status,
+)
+from gii.validation.registry import (
+    list_experiments,
+    open_reserved,
+    register,
+    run_development,
 )
 
 
@@ -288,6 +296,73 @@ def bulletin(
         return RunResult("ok", message=f"publicado {', '.join(done)}" if done else "nada a gerar")
 
     _finish(locked_run(state, "bulletin", action), "Boletim:")
+
+
+@app.command()
+def dossier(
+    valores: Annotated[
+        bool, typer.Option("--valores", help="Inclui totais em reais, além dos percentuais.")
+    ] = False,
+) -> None:
+    """Grava em resultados/dossies/ um texto para você levar a uma IA."""
+    state = _open_state()
+    path = build_dossier(state, load_config(state.root), load_env(state.root), with_values=valores)
+    typer.echo(f"Dossiê gravado em: {path}\n{REMINDER}")
+
+
+@app.command()
+def verify() -> None:
+    """Confere cada etapa com os SEUS dados e grava o resultado em logs/."""
+    state = _open_state()
+    report = run_checks(state, load_config(state.root), load_env(state.root))
+    for check in report.checks:
+        typer.echo(f"{check.stage:4} {check.state:9} {check.name}: {check.detail}")
+    typer.echo(f"\n{report.summary()}\nRelatório: {report.path}")
+    raise typer.Exit(1 if report.failed else 0)
+
+
+experiments = typer.Typer(help="Experimentos do Laboratório.", no_args_is_help=True)
+app.add_typer(experiments, name="exp")
+_ExperimentId = Annotated[str, typer.Argument(help="Código do experimento, de: gii exp list.")]
+
+
+@experiments.command("list")
+def exp_list() -> None:
+    """Mostra os experimentos registrados."""
+    found = list_experiments(project_root())
+    for experiment in found:
+        typer.echo(f"{experiment.id}  registrado em {experiment.record['registrado_em'][:16]} UTC")
+    if not found:
+        typer.echo("Nenhum experimento registrado.")
+
+
+@experiments.command("register")
+def exp_register() -> None:
+    """Congela configs/experimento.yaml, o código e as capturas atuais."""
+    state = _open_state()
+    experiment = register(state, load_config(state.root), load_env(state.root))
+    typer.echo(f"Registrado: {experiment.id}")
+
+
+@experiments.command("run")
+def exp_run(codigo: _ExperimentId) -> None:
+    """Calcula só o período de desenvolvimento."""
+    state = _open_state()
+    measures = run_development(state, load_config(state.root), codigo)["medidas"]
+    typer.echo(
+        f"Desenvolvimento, {measures['de']} a {measures['ate']}: ganho de "
+        f"{measures['ganho_anual']:.2%} ao ano, t de {measures['t']:.2f}. Veja o Laboratório."
+    )
+
+
+@experiments.command("open")
+def exp_open(codigo: _ExperimentId) -> None:
+    """Abre o período reservado, UMA vez por família."""
+    state = _open_state()
+    typer.echo("Isto só pode ser feito uma vez por família de experimentos.")
+    typed = typer.prompt(f"Para confirmar, digite {codigo}")
+    measures = open_reserved(state, load_config(state.root), codigo, typed)["medidas"]
+    typer.echo(f"Período inteiro: t de {measures['t']:.2f}. Veja a decisão no Laboratório.")
 
 
 if __name__ == "__main__":
