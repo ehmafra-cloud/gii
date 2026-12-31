@@ -306,6 +306,13 @@ def test_markets_bonds_and_strategies_reach_the_package(built):
     assert len(rules) >= 30
 
 
+def test_control_question_counts_the_contradictions_shown(built):
+    folder = current_package(built)
+    text = (folder / "05_contradicoes_e_lacunas.md").read_text("utf-8")
+    control = json.loads((folder / "interno/controle.json").read_text("utf-8"))
+    assert control["C3"][1] == text.count("- **c")
+
+
 def test_n03_no_price_of_the_exchange_leaves_the_cache(built):
     """Nenhum preço de fechamento de nenhum papel aparece no pacote, com duas casas."""
     folder = current_package(built)
