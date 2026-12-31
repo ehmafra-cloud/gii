@@ -5,9 +5,9 @@ import time
 import numpy as np
 import pandas as pd
 import pytest
+from market import b3_row as line
 from market import save_b3
 from stocks import raw_prices
-from test_prices import line
 from world import build
 
 from gii.companies.features import Companies, Cross

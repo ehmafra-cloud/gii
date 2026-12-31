@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 import numpy as np
 import pandas as pd
 import pytest
+from market import b3_row as line
 from market import save_b3
 from stocks import raw_prices, save_cache
 
@@ -19,16 +20,6 @@ from gii.prices.market import build_market, ex_flags, kind_of, load_market
 from gii.sources.price_files import find_files
 
 KNOWN = datetime(2026, 12, 31, 16, tzinfo=UTC)
-
-
-def line(ticker="PETR4", day="20261230", market="010", spec="PN  EJ  N2", close=3050, factor=1,
-         rights=201, strike=0, expiry="99991231", trades=123):  # fmt: skip
-    text = f"01{day}02{ticker:<12}{market}{'PETROBRAS':<12}{spec:<10}   R$  "
-    text += "".join(f"{v:013d}" for v in (3000, 3100, 2900, 3010, close, close - 1, close + 1))
-    text += f"{trades:05d}{1000:018d}{3010000:018d}{strike:013d}0{expiry}{factor:07d}{0:013d}"
-    text += f"BRPETRACNPR6{rights:03d}"
-    assert len(text) == 245
-    return text
 
 
 # ------------------------------------------------------------------------------- N33
