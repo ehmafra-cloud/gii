@@ -122,7 +122,9 @@ def fill_companies(root, data: pd.DataFrame, when) -> None:
                            "ref_date": pd.Timestamp(2026, 1, 1), "security": "Ações"})  # fmt: skip
     companies = pd.DataFrame({
         "cnpj": [cnpj_of(t) for t in tickers], "name": [f"EMPRESA {t}" for t in tickers],
-        "trade_name": tickers, "sector": [sectors[n % 4] for n in range(len(tickers))],
+        "trade_name": tickers,
+        # O cadastro de verdade tem empresa sem setor: uma só já derrubou o bloco de preços.
+        "sector": [sectors[n % 4] if n != 5 else None for n in range(len(tickers))],
         "status": "ATIVO", "issuer_status": "FASE OPERACIONAL",
     })  # fmt: skip
     months = pd.date_range("2023-01-01", "2026-11-01", freq="MS")

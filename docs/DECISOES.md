@@ -4,6 +4,12 @@ Escrito por pessoas. O programa nunca grava aqui. Quem implementa propõe; o usu
 
 | Data | Etapa | Decisão ou dúvida | Estado |
 |---|---|---|---|
+| 2026-12-31 | 2.0.1 | Ações com código BDI 05 a 08 e 58 (recuperação, sanção, outras) ficam na história. Fora dela, as piores quedas sumiam e todo teste parecia melhor | feita |
+| 2026-12-31 | 2.0.1 | ETF com código BDI 02 entre agosto e dezembro de 2019 é ETF. Sem isso, a bolsa tinha um buraco de quatro meses e o modelo conjunto não rodava | feita |
+| 2026-12-31 | 2.0.1 | Par entre BDR e ação dos EUA: além da fração do Anexo A, vale paridade quase constante por 120 pregões, e uma lista de códigos que não lembram o dos EUA. O preço sempre confirma | feita |
+| 2026-12-31 | 2.0.1 | Fundo imobiliário: informe do CNPJ com mais cotistas, cota entre 0,1 e 10 vezes o preço, e rendimento pela média dos meses válidos. O informe da CVM traz ISIN emprestado, escala errada e rendimento negativo | feita |
+| 2026-12-31 | 2.0.1 | Captação de fundos ignora dia com menos da metade do patrimônio normal: feriado e dia incompleto geravam percentuais absurdos | feita |
+| 2026-12-31 | 2.0.1 | Década do SGS anterior ao começo da série responde 404: conta como "ainda não publicado", e não como falha | feita |
 | 2026-12-31 | 2.0 C | Arquivo da B3 com linha de largura diferente é consertado, e não recusado: o de 2026 traz um nome com `Â` em dois bytes | feita |
 | 2026-12-31 | 2.0 C | Dividendo extraordinário: a queda do preço vira provento, e não quebra nem desdobramento. Sem isso, Guararapes em 12/2025 apareceria como bonificação de 30% | feita |
 | 2026-12-31 | 2.0 C | Direito de subscrição e marca antiga de bonificação com preço parado não quebram a série. Bonificação de tamanho incomum vale pela quantidade oficial de ações, se o preço concorda | feita |

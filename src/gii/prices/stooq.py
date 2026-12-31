@@ -22,6 +22,19 @@ LINE = 100  # bytes: uma linha do arquivo tem menos do que isso
 OVERLAP = 250  # pregões em comum para achar a paridade
 MIN_TRADES = 20
 STALE = 7
+SAME_NOISE = 0.03  # espalhamento da paridade: outro papel fica muito acima disto
+SAME_DAYS = 120
+KNOWN_BDRS = {  # código que não lembra o dos EUA. O preço ainda precisa confirmar o par.
+    "ABUD": "BUD", "AMZO": "AMZN", "ATTB": "T", "AXPB": "AXP", "BERK": "BRK-B", "BLAK": "BLK",
+    "BMYB": "BMY", "BOAC": "BAC", "BOEI": "BA", "CATP": "CAT", "CHVX": "CVX", "COCA": "KO",
+    "COLG": "CL", "COPH": "COP", "COWC": "COST", "CTGP": "C", "DEEC": "DE", "DISB": "DIS",
+    "EXXO": "XOM", "FDMO": "F", "GEOO": "GE", "GMCO": "GM", "GOGL": "GOOGL", "GOGL35": "GOOG",
+    "GSGI": "GS", "HOME": "HD", "IBMB": "IBM", "ITLC": "INTC", "JNJB": "JNJ", "JPMC": "JPM",
+    "KHCB": "KHC", "LILY": "LLY", "LMTB": "LMT", "MCDC": "MCD", "MRCK": "MRK", "MSBR": "MS",
+    "MSCD": "MA", "MUTC": "MU", "NVDC": "NVDA", "PEPB": "PEP", "PFIZ": "PFE", "PGCO": "PG",
+    "PHMO": "PM", "SBUB": "SBUX", "SSFO": "CRM", "TSMC": "TSM", "TXSA": "TXN", "UNHH": "UNH",
+    "VERZ": "VZ", "VISA": "V", "WALM": "WMT", "WFCO": "WFC",
+}  # fmt: skip
 
 
 def refresh_us(root: Path, path: Path | None) -> bool:
@@ -143,18 +156,31 @@ def match_bdrs(close: pd.DataFrame, local: Market, dollar: pd.Series) -> dict[st
     rate = dollar[~dollar.index.duplicated()].astype("float64")
     for n in local.of_kind("bdr"):
         name = local.ids[n]
-        options = bdr_candidates(re.sub(r"\d{2}$", "", name), tickers)
+        base = re.sub(r"\d{2}$", "", name)
+        known = KNOWN_BDRS.get(name) or KNOWN_BDRS.get(base)
+        options = [known] if known in tickers else bdr_candidates(base, tickers)
         if not options:
             continue
         mine = pd.Series(local.close[:, n].astype("float64"), index=local.dates)
         for option in options:
             both = pd.DataFrame({"b": mine, "s": close[option], "d": rate}).dropna().tail(OVERLAP)
-            if len(both) >= 40 and bdr_ratio(
-                both["b"].to_numpy(), both["s"].to_numpy(), both["d"].to_numpy()
-            ):
+            if same_company(both):
                 pairs[option] = name
                 break
     return pairs
+
+
+def same_company(both: pd.DataFrame) -> bool:
+    """A paridade é uma fração conhecida (A.3) ou, com provento ou cisão no meio, quase não varia."""
+    bdr, stock, rate = (both[n].to_numpy() for n in "bsd")
+    if len(both) >= 40 and bdr_ratio(bdr, stock, rate):
+        return True
+    gap = np.log(bdr) - np.log(stock) - np.log(rate)
+    return len(both) >= SAME_DAYS and mad(gap) < SAME_NOISE
+
+
+def mad(values: np.ndarray) -> float:
+    return float(1.4826 * np.median(np.abs(values - np.median(values))))
 
 
 def _extend(tables, local: Market, dollar: pd.Series, pairs: dict[str, str], limit) -> dict:

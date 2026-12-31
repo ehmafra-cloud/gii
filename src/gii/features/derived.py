@@ -308,6 +308,8 @@ def _inflows(ev: Evaluator, fund_class: str) -> pd.Series:
     data = ev.flows()
     mine = data[data["fund_class"] == fund_class]
     daily = mine.groupby("ref_date")[["net", "previous"]].sum(min_count=1).dropna()
+    # Feriado e dia ainda incompleto trazem meia dúzia de fundos: a conta sobre eles não vale.
+    daily = daily[daily["previous"] >= daily["previous"].median() / 2]
     if len(daily) <= FLOW_DAYS:
         raise MissingData(f"poucos dias de captação de {fund_class}")
     total = daily["net"].rolling(FLOW_DAYS).sum()

@@ -40,3 +40,9 @@ As duas saíram no mesmo PR: a D usa quase todo o código da C.
 **NÃO testado com arquivo real:** a ligação entre empresa e papel (FCA), setores, fatos relevantes, administradores e fundos imobiliários da CVM; Stooq (o arquivo é grande demais para ser trazido) e SEC; a extensão dentro do aplicativo do Claude (o servidor foi testado por outro processo, com o protocolo real).
 **Critérios:** S1 a S6 da especificação dependem do primeiro uso do usuário.
 **Como retomar:** ler `logs/teste_completo.txt` do usuário e corrigir o que as fontes novas mostrarem.
+
+## Versão 2.0.1: primeira atualização no computador do usuário (31/12/2026)
+
+**Testado com dados reais:** 424 capturas em 11 minutos, sem falha de rede, das fontes novas todas (IBGE, CVM, EIA, ONS, BEA, NY Fed, OCDE, BIS, Banco Mundial, Copom, FOMC); B3 de 2008 a 2026; Stooq de 640 MB; banco de 12 milhões de valores. O cálculo foi repetido com esse banco na máquina de teste: pacote completo, 6.500 números.
+**Corrigido:** empresa sem setor derrubava ações e mercados; gargalos do NY Fed com data em texto; ações em recuperação fora da história; ETFs sem quatro meses de 2019, o que parava o modelo conjunto; fundos imobiliários com ISIN emprestado; só 40 BDRs ligados (agora 100); captação de fundos em feriado; tela sem andamento ao voltar.
+**NÃO testado com dados reais:** SEC (desligada, exige e-mail de contato); extensão dentro do aplicativo do Claude.

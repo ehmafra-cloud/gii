@@ -14,9 +14,11 @@ from gii.prices.cache import cached_years, load_year
 from gii.prices.events import split_factor
 
 KINDS = {  # (código BDI, começo da especificação) -> tipo
-    "acao": (("02", "07", "08"), ("ON", "PN", "UNT")),
-    "fii": (("12",), ("CI",)),
-    "etf": (("14",), ("CI",)),
+    # 05 a 08 e 58: empresa em recuperação, sob sanção ou em outra situação especial. Sem elas,
+    # as piores quedas (OGX, Azul) sumiriam da história e todo teste pareceria melhor.
+    "acao": (("02", "05", "06", "07", "08", "58"), ("ON", "PN", "UNT")),
+    "fii": (("12", "58"), ("CI",)),
+    "etf": (("14", "02"), ("CI",)),  # de agosto a dezembro de 2019, os ETFs vieram com 02
     "bdr": (("34", "35"), ("DR",)),
     "bdr_etf": (("36",), ("DRE",)),
 }

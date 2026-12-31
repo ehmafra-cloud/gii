@@ -14,6 +14,8 @@ from gii.prices.market import Market
 YEAR, MONTH, QUARTER = 252, 21, 63
 MIN_VALUE = {"acao": 1e6, "fii": 3e5, "us": 5e6}  # por dia, na moeda do papel, mediana de 3 meses
 MIN_TRADED = 0.95
+MAX_MONTHLY_YIELD = 0.05  # acima disto, ou negativo, o rendimento do informe é erro
+MIN_MONTHS_PAID = 9
 BETA_PRIOR, BETA_WEIGHT = 1.0, 0.35
 
 
@@ -290,18 +292,20 @@ class Cross:
             if mine is None:
                 rows.append({})
                 continue
-            mine = mine.sort_values(["ref_date", "version"]).drop_duplicates(
-                "ref_date", keep="last"
-            )
+            mine = _own_reports(mine, price)
+            if mine.empty:
+                rows.append({})
+                continue
             last = mine.iloc[-1]
             paid = mine["dividend_yield"].tail(12)
+            paid = paid[paid.between(0, MAX_MONTHLY_YIELD)]
             quota = float(last["book_quota"])
             rows.append(
                 {
                     "fii_patrimonio_preco": 100 * quota / price if quota > 0 else np.nan,
                     # O rendimento do informe é sobre o patrimônio; aqui, sobre o preço de hoje.
-                    "fii_rendimento": 100 * float(paid.sum()) * quota / price
-                    if len(paid) >= 11
+                    "fii_rendimento": 100 * 12 * float(paid.mean()) * quota / price
+                    if len(paid) >= MIN_MONTHS_PAID
                     else np.nan,
                     "fii_segmento": last["segment"] or "",
                     "fii_patrimonio": float(last["net_worth"]) / 1e6,
@@ -309,6 +313,14 @@ class Cross:
                 }
             )
         return pd.DataFrame(rows, index=names)
+
+
+def _own_reports(reports: pd.DataFrame, price: float) -> pd.DataFrame:
+    """Um informe por mês. Há fundo que informa o ISIN de outro, ou a cota na escala errada."""
+    owner = reports.groupby("cnpj")["holders"].max().fillna(0).idxmax()
+    mine = reports[reports["cnpj"] == owner]
+    mine = mine[(mine["book_quota"] / price).between(0.1, 10)]
+    return mine.sort_values(["ref_date", "version"]).drop_duplicates("ref_date", keep="last")
 
 
 def f_score(book: pd.DataFrame, growth: np.ndarray) -> pd.Series:
